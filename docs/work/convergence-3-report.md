@@ -5,7 +5,7 @@ typed parts, factory trims, target tolerances and lead-owned records are unchang
 All 28 prescribed 300 ms runs are recorded on Windows, lab-windows, through
 the pinned native kit's four shared slots and timing lock, with a verified
 1,200 user CPU-second bound. Their total child user plus system cost is
-4,139.297 CPU s. Omarchy's initial load exceeded 24; Windows was checked idle.
+4,139.297 CPU s. The Linux workstation's initial load exceeded 24; Windows was checked idle.
 
 No setting qualifies. L0 and L1 complete but fail the VCO start guard. L3 and
 L3h collapse in all four cases; L3q completes only single VCO. The L3e baseline
@@ -19,7 +19,7 @@ in convergence.md, with both earlier studies preserved as history.
 
 Collapses increased from 11 to 18. Rejected fractions range from 5.003997 to
 28.383234 percent, versus 6.399480 to 25.967111 percent before; they fell in
-seven of 28 paired records. Study 2 used omarchy, so these historical differences
+seven of 28 paired records. Study 2 used the Linux workstation, so these historical differences
 cannot be attributed solely to capacitance. The common 70.019 ms failures occur
 during the new key's edge; the reported element is not an identified root cause.
 

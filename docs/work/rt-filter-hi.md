@@ -10,7 +10,7 @@ in this repository's `docs/circuit/hp.md`, `lp.md` and `vca.md`.
 ## The task and why
 
 HI, the shipping quality, is built as the CA-72's was: a real-time model per block, held to
-ngspice (D108). Its whole voice must cost about 13 to 18 % of a core on omarchy at 48 kHz and
+ngspice (D108). Its whole voice must cost about 13 to 18 % of a core on the Linux workstation at 48 kHz and
 256 frames, about 2.7 to 3.7 us a sample. The costliest path is the Korg35 filters with their
 PEAK limiters; the device-level engine takes 30 us a sample for them (D106). This task finds out
 whether a faithful HI model of them fits **1.2 us a 48 kHz sample**, the lead's slice for the
@@ -49,7 +49,7 @@ is the owner's decision (the brief).
 
 Your own checkout, on a new branch from the real-time stage:
 `git switch -c w/rt-filter-hi origin/w/realtime` (fetch first). Your own `CARGO_TARGET_DIR`
-(`~/.cache/ms20-target-rt-filter-hi`). omarchy; check `nice` first; builds and simulations at
+(`~/.cache/ms20-target-rt-filter-hi`). Linux workstation; check `nice` first; builds and simulations at
 nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's runner. Another
 worker (EG2) works beside you.
 

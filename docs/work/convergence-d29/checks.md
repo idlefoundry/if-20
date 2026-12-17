@@ -1,6 +1,6 @@
 # D29 checks
 
-All checks ran offline in debug on omarchy, at nice 19 under `ionice -c3`,
+All checks ran offline in debug on the Linux workstation, at nice 19 under `ionice -c3`,
 with `CARGO_BUILD_JOBS=4`, `CARGO_TARGET_DIR=$PWD/target/convergence`, and
 `REQUIRE_NGSPICE=1` for tests. No note or convergence experiment was started
 after the gate failed; the required workspace check repeats the gate.

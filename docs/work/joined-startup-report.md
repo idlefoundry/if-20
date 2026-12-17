@@ -28,7 +28,7 @@ Readiness, cuts, matched comparison, full-note and reference acceptance remain o
 No new audio, listening-page change, download or other checkout was made.
 
 The evidence and source-line interpretation are in joined-startup-evidence/.
-Native artifacts remain at ~/.cache/ms20-joined-startup/one-diagnostic on omarchy.
+Native artifacts remain at ~/.cache/ms20-joined-startup/one-diagnostic on the Linux workstation.
 Ngspice 47 ran through the shared wrapper at nice 19 under idle I/O.
 Child CPU was 0.995314 s; wall time was 1.006337 s. Hashes and counters are retained.
 Fmt, offline all-target Clippy and debug workspace tests pass: 168 passed,

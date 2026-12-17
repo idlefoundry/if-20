@@ -118,8 +118,8 @@ def raw_summary(path):
 
 
 def run():
-    if socket.gethostname() != "omarchy" or os.nice(0) != 19:
-        raise ValueError("run must be on omarchy at nice 19")
+    if socket.gethostname() != "lab-linux" or os.nice(0) != 19:
+        raise ValueError("run must be on the Linux workstation at nice 19")
     work = ROOT / "cache/shifted"
     record_path = ROOT / "shifted.json"
     if record_path.exists():

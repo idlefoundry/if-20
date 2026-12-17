@@ -44,7 +44,7 @@ The study's code is in `crates/ms20-lab/src/convergence.rs`; reuse it.
 
 ## Machines
 
-omarchy through the kit's slots when its load is below 24; otherwise the Windows machine through
+Linux workstation through the kit's slots when its load is below 24; otherwise the Windows machine through
 the kit's native Windows slots (as the reset experiment did), recording the machine for every run.
 A comparison between two runs is valid only when both were made on the same machine: run all of a
 case's rungs on one machine.

@@ -21,8 +21,8 @@ fn read(path: &Path) -> Result<Value, String> {
 }
 fn tool() -> Result<Ngspice, String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
-    if ng.version != plugin_kit_spice::REFERENCE || power::machine() != "omarchy" {
-        return Err("D53 requires omarchy and ngspice 47".into());
+    if ng.version != plugin_kit_spice::REFERENCE || std::env::consts::OS != "linux" {
+        return Err("D53 requires Linux workstation and ngspice 47".into());
     }
     Ok(ng)
 }

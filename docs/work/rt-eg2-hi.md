@@ -41,7 +41,7 @@ is the owner's decision (the brief).
 
 Your own checkout, on a new branch from the real-time stage:
 `git switch -c w/rt-eg2-hi origin/w/realtime` (fetch first). Your own `CARGO_TARGET_DIR`
-(`~/.cache/ms20-target-rt-eg2-hi`). omarchy; check `nice` first; builds and simulations at nice 19
+(`~/.cache/ms20-target-rt-eg2-hi`). Linux workstation; check `nice` first; builds and simulations at nice 19
 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's runner. Another worker
 (the filters) works beside you.
 

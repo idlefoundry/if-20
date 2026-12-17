@@ -35,7 +35,7 @@ The menu checks hardware mapping, disk headroom and capture counters, retains
 receipts and raw takes, and warns on a silent or clipped main-audio file.
 
 The guide is published privately at the existing :8443 listening service, verified
-with the existing audio from a second machine. Mac TLS succeeds using the Tailscale IP
+with the existing audio from a second machine. Mac TLS succeeds using the local-network IP
 with the correct hostname, but ordinary Mac DNS resolves public Funnel addresses
 and fails at :8443; no DNS settings were changed. A desktop HTML copy is provided.
 No synth capture or new listening preview exists. Readiness is pending the desktop

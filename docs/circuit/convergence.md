@@ -7,7 +7,7 @@ and both repeated grid proofs are documented in
 The 1 us comparison was identical because of the audio breakpoints. D56's
 0.5 us refinement now passes both filter outputs: worst 0.002534 ppm,
 0.000194 dB and -97.918807 dB. Its [native evidence and calibrated note prefix](block-chain.md#chain-note-continuation-of-d56)
-use omarchy, ngspice 47 and measured child CPU times. The new output study and
+use the Linux workstation, ngspice 47 and measured child CPU times. The new output study and
 default note are retained in `docs/work/chain-note-evidence`.
 The output group also qualifies at L1 on that fixture, with its active
 0.25 us refinement and both grids proved again at L1. The
@@ -30,7 +30,7 @@ alone by one octave, with unchanged upstream trace and receiving solver.
 The model loads, derivation, fixtures and commands are in [block-chain.md](block-chain.md).
 The original native-replay attempt and whole-voice studies remain below as history.
 
-All runs use omarchy, ngspice 47, Gear order 2, unchanged parts, cards and trims,
+All runs use the Linux workstation, ngspice 47, Gear order 2, unchanged parts, cards and trims,
 ideal rails, nice 19 and idle I/O priority through plugin-kit-spice's slots and timing
 lock. Continuous simulations inherit unlimited CPU time and run as long as needed.
 The initial imposed CPU-limit attempt is retained separately; it cannot supply a
@@ -186,7 +186,7 @@ oscillators have an L3 preview but no reference, and filters collapse. Output ha
 complete recorded filter input. No default note WAV or final-output comparison exists.
 The first two whole-voice studies remain below as history.
 
-All runs use omarchy, ngspice 47, Gear order 2, unchanged device cards and factory trims,
+All runs use the Linux workstation, ngspice 47, Gear order 2, unchanged device cards and factory trims,
 ideal rails, nice 19 and idle I/O priority through plugin-kit-spice's slots and timing lock.
 Each simulation has a 1200 CPU-second bound. Analysis time is ngspice's reported CPU time;
 wall time includes parsing and slot waits. Group child CPU was not separately measured.
@@ -389,7 +389,7 @@ The initial recording-provenance failure and its correction are recorded in the 
 > chain of blocks (D45, `docs/work/block-chain.md`).
 
 
-The second study records all 28 planned runs: 17 complete, 11 collapse. Total child user plus system cost is 5896.836 CPU s on omarchy. Study status is **no-choice**.
+The second study records all 28 planned runs: 17 complete, 11 collapse. Total child user plus system cost is 5896.836 CPU s on the Linux workstation. Study status is **no-choice**.
 
 No independent candidate completes every case with its start guards. No reference setting is proved and no half-step simulation is added. The candidate gaps below are the result; no part, device card, trim or tolerance target is changed.
 
@@ -397,7 +397,7 @@ The 0.25 us baseline itself fails in plain, single-vco, bright. Comparisons for 
 
 ## Circuit, runs and measurements
 
-The voice uses D35's R169 4.3k, D37's `Trims::FACTORY`, D38's transistor cards, the same thirteen electrically connected sections and ideal +15 V, -15 V and +18 V rails. Every run uses ngspice 47, Gear order 2, nice 19 and idle I/O priority through plugin-kit-spice's four shared slots and shared timing lock. The CPU bound is 1,200 s for each run. Comparisons use only omarchy results. Child CPU includes user and system time; ngspice's reported analysis time is listed separately. Rejected fraction is rejected / (accepted + rejected).
+The voice uses D35's R169 4.3k, D37's `Trims::FACTORY`, D38's transistor cards, the same thirteen electrically connected sections and ideal +15 V, -15 V and +18 V rails. Every run uses ngspice 47, Gear order 2, nice 19 and idle I/O priority through plugin-kit-spice's four shared slots and shared timing lock. The CPU bound is 1,200 s for each run. Comparisons use only Linux workstation results. Child CPU includes user and system time; ngspice's reported analysis time is listed separately. Rejected fraction is rejected / (accepted + rejected).
 
 D28's previous key holds through 20 ms and releases by 20.010 ms. The note presses at 70.014 ms and releases from 190.014 to 190.024 ms. Every candidate must have complete finite coverage and pass the existing checks for both oscillators steady and all envelope outputs released before the new key. The hold capacitor's voltage at 20 ms is recorded separately.
 
@@ -427,34 +427,34 @@ D40 targets are 58 ppm for each measured period, 0.1 percent for every applicabl
 
 | Rung | Case | Outcome | Machine | Child CPU s | Analysis time s | Accepted | Rejected | Rejected % | Smallest saved step, ps | Operating point |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| L0 | plain | complete | omarchy | 88.939 | 89.160 | 143400 | 33742 | 19.048 | 78.173884 | transient operating-point fallback |
-| L0 | single-vco | complete | omarchy | 91.532 | 91.869 | 142919 | 33494 | 18.986 | 77.663570 | transient operating-point fallback |
-| L0 | bright | complete | omarchy | 209.474 | 210.405 | 257784 | 90418 | 25.967 | 65.718042 | transient operating-point fallback |
-| L0 | self-oscillating | complete | omarchy | 90.149 | 90.399 | 148363 | 36205 | 19.616 | 13.371429 | dynamic gmin stepping |
-| L1 | plain | complete | omarchy | 103.284 | 103.498 | 213922 | 32441 | 13.168 | 77.479967 | transient operating-point fallback |
-| L1 | single-vco | complete | omarchy | 102.695 | 102.892 | 214195 | 32446 | 13.155 | 76.156026 | transient operating-point fallback |
-| L1 | bright | complete | omarchy | 215.240 | 215.907 | 323276 | 88392 | 21.472 | 79.287132 | transient operating-point fallback |
-| L1 | self-oscillating | complete | omarchy | 98.690 | 98.883 | 217215 | 34423 | 13.680 | 26.961433 | dynamic gmin stepping |
-| L3 | plain | complete | omarchy | 310.894 | 312.136 | 683981 | 136199 | 16.606 | 0.011213 | dynamic gmin stepping |
-| L3 | single-vco | complete | omarchy | 268.518 | 271.439 | 593504 | 111432 | 15.807 | 9.906548 | transient operating-point fallback |
-| L3 | bright | collapse | omarchy | 67.111 | 67.337 | 138001 | 34084 | 19.806 | 0.004899 | dynamic gmin stepping |
-| L3 | self-oscillating | complete | omarchy | 236.393 | 236.848 | 631434 | 123705 | 16.382 | 0.059341 | dynamic gmin stepping |
-| L3h | plain | collapse | omarchy | 249.027 | 249.931 | 599393 | 98344 | 14.095 | 0.002276 | dynamic gmin stepping |
-| L3h | single-vco | complete | omarchy | 293.643 | 295.473 | 730149 | 107705 | 12.855 | 2.045988 | transient operating-point fallback |
-| L3h | bright | complete | omarchy | 403.475 | 406.529 | 992252 | 208058 | 17.334 | 0.010169 | dynamic gmin stepping |
-| L3h | self-oscillating | collapse | omarchy | 106.331 | 106.478 | 303054 | 47452 | 13.538 | 0.655552 | dynamic gmin stepping |
-| L3q | plain | collapse | omarchy | 337.554 | 339.198 | 862659 | 103816 | 10.742 | 0.007883 | dynamic gmin stepping |
-| L3q | single-vco | collapse | omarchy | 1.457 | 1.451 | 1469 | 310 | 17.426 | 0.017937 | transient operating-point fallback |
-| L3q | bright | complete | omarchy | 482.156 | 484.011 | 1269670 | 202713 | 13.768 | 0.012407 | dynamic gmin stepping |
-| L3q | self-oscillating | complete | omarchy | 333.921 | 335.659 | 1026701 | 112229 | 9.854 | 0.210172 | dynamic gmin stepping |
-| L3e | plain | collapse | omarchy | 98.113 | 98.263 | 303289 | 22209 | 6.823 | 0.102682 | dynamic gmin stepping |
-| L3e | single-vco | collapse | omarchy | 1.718 | 1.711 | 2573 | 290 | 10.129 | 0.012460 | transient operating-point fallback |
-| L3e | bright | collapse | omarchy | 414.699 | 415.479 | 1249639 | 131808 | 9.541 | 0.005190 | dynamic gmin stepping |
-| L3e | self-oscillating | complete | omarchy | 479.464 | 480.225 | 1626017 | 111171 | 6.399 | 0.059480 | dynamic gmin stepping |
-| L5 | plain | collapse | omarchy | 14.710 | 14.755 | 33216 | 3766 | 10.183 | 0.006631 | dynamic gmin stepping |
-| L5 | single-vco | complete | omarchy | 688.083 | 851.490 | 1705684 | 166847 | 8.910 | 0.003400 | dynamic gmin stepping |
-| L5 | bright | collapse | omarchy | 29.421 | 29.513 | 57931 | 8214 | 12.418 | 0.003379 | dynamic gmin stepping |
-| L5 | self-oscillating | collapse | omarchy | 80.145 | 105.134 | 165426 | 17684 | 9.658 | 0.009829 | dynamic gmin stepping |
+| L0 | plain | complete | lab-linux | 88.939 | 89.160 | 143400 | 33742 | 19.048 | 78.173884 | transient operating-point fallback |
+| L0 | single-vco | complete | lab-linux | 91.532 | 91.869 | 142919 | 33494 | 18.986 | 77.663570 | transient operating-point fallback |
+| L0 | bright | complete | lab-linux | 209.474 | 210.405 | 257784 | 90418 | 25.967 | 65.718042 | transient operating-point fallback |
+| L0 | self-oscillating | complete | lab-linux | 90.149 | 90.399 | 148363 | 36205 | 19.616 | 13.371429 | dynamic gmin stepping |
+| L1 | plain | complete | lab-linux | 103.284 | 103.498 | 213922 | 32441 | 13.168 | 77.479967 | transient operating-point fallback |
+| L1 | single-vco | complete | lab-linux | 102.695 | 102.892 | 214195 | 32446 | 13.155 | 76.156026 | transient operating-point fallback |
+| L1 | bright | complete | lab-linux | 215.240 | 215.907 | 323276 | 88392 | 21.472 | 79.287132 | transient operating-point fallback |
+| L1 | self-oscillating | complete | lab-linux | 98.690 | 98.883 | 217215 | 34423 | 13.680 | 26.961433 | dynamic gmin stepping |
+| L3 | plain | complete | lab-linux | 310.894 | 312.136 | 683981 | 136199 | 16.606 | 0.011213 | dynamic gmin stepping |
+| L3 | single-vco | complete | lab-linux | 268.518 | 271.439 | 593504 | 111432 | 15.807 | 9.906548 | transient operating-point fallback |
+| L3 | bright | collapse | lab-linux | 67.111 | 67.337 | 138001 | 34084 | 19.806 | 0.004899 | dynamic gmin stepping |
+| L3 | self-oscillating | complete | lab-linux | 236.393 | 236.848 | 631434 | 123705 | 16.382 | 0.059341 | dynamic gmin stepping |
+| L3h | plain | collapse | lab-linux | 249.027 | 249.931 | 599393 | 98344 | 14.095 | 0.002276 | dynamic gmin stepping |
+| L3h | single-vco | complete | lab-linux | 293.643 | 295.473 | 730149 | 107705 | 12.855 | 2.045988 | transient operating-point fallback |
+| L3h | bright | complete | lab-linux | 403.475 | 406.529 | 992252 | 208058 | 17.334 | 0.010169 | dynamic gmin stepping |
+| L3h | self-oscillating | collapse | lab-linux | 106.331 | 106.478 | 303054 | 47452 | 13.538 | 0.655552 | dynamic gmin stepping |
+| L3q | plain | collapse | lab-linux | 337.554 | 339.198 | 862659 | 103816 | 10.742 | 0.007883 | dynamic gmin stepping |
+| L3q | single-vco | collapse | lab-linux | 1.457 | 1.451 | 1469 | 310 | 17.426 | 0.017937 | transient operating-point fallback |
+| L3q | bright | complete | lab-linux | 482.156 | 484.011 | 1269670 | 202713 | 13.768 | 0.012407 | dynamic gmin stepping |
+| L3q | self-oscillating | complete | lab-linux | 333.921 | 335.659 | 1026701 | 112229 | 9.854 | 0.210172 | dynamic gmin stepping |
+| L3e | plain | collapse | lab-linux | 98.113 | 98.263 | 303289 | 22209 | 6.823 | 0.102682 | dynamic gmin stepping |
+| L3e | single-vco | collapse | lab-linux | 1.718 | 1.711 | 2573 | 290 | 10.129 | 0.012460 | transient operating-point fallback |
+| L3e | bright | collapse | lab-linux | 414.699 | 415.479 | 1249639 | 131808 | 9.541 | 0.005190 | dynamic gmin stepping |
+| L3e | self-oscillating | complete | lab-linux | 479.464 | 480.225 | 1626017 | 111171 | 6.399 | 0.059480 | dynamic gmin stepping |
+| L5 | plain | collapse | lab-linux | 14.710 | 14.755 | 33216 | 3766 | 10.183 | 0.006631 | dynamic gmin stepping |
+| L5 | single-vco | complete | lab-linux | 688.083 | 851.490 | 1705684 | 166847 | 8.910 | 0.003400 | dynamic gmin stepping |
+| L5 | bright | collapse | lab-linux | 29.421 | 29.513 | 57931 | 8214 | 12.418 | 0.003379 | dynamic gmin stepping |
+| L5 | self-oscillating | collapse | lab-linux | 80.145 | 105.134 | 165426 | 17684 | 9.658 | 0.009829 | dynamic gmin stepping |
 
 ## Start guards
 
@@ -691,7 +691,7 @@ hold the exact decks, logs and metadata; rawfiles remain local.
 
 All runs use the unchanged D32 cards and the same thirteen connected sections,
 ideal rails, default trims and three panels. Each requests 300 ms under a
-1200 CPU s limit on omarchy, with ngspice 47, nice 19 and ionice class 3.
+1200 CPU s limit on the Linux workstation, with ngspice 47, nice 19 and ionice class 3.
 The kit's four shared simulator slots and timing lock apply. The three cases
 of a rung may run together; all finish before the next rung begins.
 Exact decks, logs, settings and step summaries are retained. Native rawfiles

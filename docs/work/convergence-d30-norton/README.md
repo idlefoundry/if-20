@@ -31,7 +31,7 @@ and fixtures in [device-before](device-before) and [device-after](device-after)
 retain the decks and logs; rawfiles remain locally and are ignored.
 The new test inherits a 120 CPU s limit and uses the kit's slots and lock.
 
-B and C each run once for 25.010 ms, on omarchy with ngspice 47, at nice
+B and C each run once for 25.010 ms, on the Linux workstation with ngspice 47, at nice
 19 under ionice class 3. Each has a 120 CPU s limit through the kit's
 four slots and shared timing lock. B uses D23's release from 10 to 20 us;
 C uses D28's held key through 20 ms and the same 10 us release edge.

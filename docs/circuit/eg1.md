@@ -66,7 +66,7 @@ resistors and Mylar capacitors, so it cannot certify all values by designator.
 
 `each_filter_side_section_and_all_twelve_voice_sections_converge_for_five_ms`
 checks each of these six sections alone and all six with the pitch side. These
-runs used ngspice 47 on omarchy, 25 C, ideal +15 V, -15 V and +18 V rails,
+runs used ngspice 47 on the Linux workstation, 25 C, ideal +15 V, -15 V and +18 V rails,
 Gear order 2 and default tolerances. They start from an operating point, allow
 1 ms before the gate or current kick, and finish the full 5 ms at a maximum
 2 us step. Finite vectors, every output, rails, and complete time coverage are

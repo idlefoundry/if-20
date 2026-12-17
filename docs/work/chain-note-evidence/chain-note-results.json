@@ -1,6 +1,6 @@
 {
   "status": "stopped_under_worker_brief",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "setup": {
     "panel": {

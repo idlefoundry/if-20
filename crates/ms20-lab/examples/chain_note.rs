@@ -20,8 +20,8 @@ fn read(path: &Path) -> Result<Value, String> {
 }
 fn tool() -> Result<Ngspice, String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
-    if ng.version != plugin_kit_spice::REFERENCE || power::machine() != "omarchy" {
-        return Err("chain-note requires omarchy and ngspice 47".into());
+    if ng.version != plugin_kit_spice::REFERENCE || std::env::consts::OS != "linux" {
+        return Err("chain-note requires Linux workstation and ngspice 47".into());
     }
     Ok(ng)
 }
@@ -321,7 +321,7 @@ fn link_cache(key: &str, work: &Path) -> Result<(), String> {
 
 #[cfg(not(unix))]
 fn link_cache(_: &str, _: &Path) -> Result<(), String> {
-    Err("chain-note evidence is made on omarchy".into())
+    Err("chain-note evidence is made on Linux".into())
 }
 
 fn validate(root: &Path, label: &str) -> Result<(), String> {

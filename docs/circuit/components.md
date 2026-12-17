@@ -117,7 +117,7 @@ Neither budget is a manufacturer's tolerance. The leakage limit is enforced
 without slack; numerical minimum conductance contributes to that measured current.
 Breakdown, noise and power/temperature ratings remain unqualified.
 
-On omarchy with ngspice 47 on 2026-10-07, the eight 2SK30A tests pass.
+On Linux workstation with ngspice 47 on 2026-10-07, the eight 2SK30A tests pass.
 The revised O and GR IDSS are 0.970168 and 4.590102 mA; zero-gate
 admittances are 1.938421 and 4.144984 mS. Each terminal resistance measures
 1 ohm. The assumed forward voltage is 0.633444 V. The historical collapse
@@ -153,7 +153,7 @@ feedback conductance could disappear. The processor's 5 ms run no longer reports
 a singular state node, although both gmin methods still fail before source stepping
 completes. The processor's diagnostic policy is recorded in [esp.md](esp.md).
 
-On omarchy with ngspice 47 on 2026-10-07, all 25 device tests pass before and
+On Linux workstation with ngspice 47 on 2026-10-07, all 25 device tests pass before and
 after this change. The comparator response remains 1.387794 us, sink current
 15.806479 mA and outward bias 25 nA. Saturation at 4 mA differs by only
 2.8e-17 V, one floating-point rounding unit; the other measured figures are
@@ -227,7 +227,7 @@ remains the filter block's transcription; these cards supply its individual devi
 
 ## Evidence and reproduction
 
-On omarchy, ngspice 47, 2026-10-06, the 25 named tests passed in debug with
+On Linux workstation, ngspice 47, 2026-10-06, the 25 named tests passed in debug with
 `REQUIRE_NGSPICE=1`. Representative results are hFE 310 for the reused 2SC945, 373 for
 2SA564 S and 365 for 2SC1685 S; 2SK94 IDSS 2.500 mA, admittance 5.324 mS at 0.5 mA and
 11.907 mS at VGS 0; 4558 slew 1.000 V/us with outward 60 nA bias; TL08x slew 19.981 V/us;
@@ -255,7 +255,7 @@ ngspice version and machine; `complete` is written only after all analyses parse
 finite/length checks. Unset the variable for a fresh run. A missing or wrong-version
 ngspice fails through `plugin-kit-spice::for_test` whenever `REQUIRE_NGSPICE=1` is set.
 
-On omarchy with ngspice 47 on 2026-11-04, the revised 2SK94 measures IDSS
+On Linux workstation with ngspice 47 on 2026-11-04, the revised 2SK94 measures IDSS
 2.471075 mA, forward admittance 5.296218 mS at ID 0.5 mA and 11.697927 mS
 at VGS 0. Its unchanged charge targets measure Ciss 13.000005 pF and Crss
 2.600001 pF with both 1 ohm contacts. The new NEC cards measure hFE 201.4109

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "protocol_commit": "11aa42a",
   "l1_evidence_commit": "41eb4f5",
   "diagnostic_transients_authorized": 4,

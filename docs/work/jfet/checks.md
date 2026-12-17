@@ -1,6 +1,6 @@
 # JFET qualification checks
 
-All checks run on omarchy on 2026-10-07 at nice 19, under `ionice -c3`.
+All checks run on the Linux workstation on 2026-10-07 at nice 19, under `ionice -c3`.
 Cargo uses offline mode, `CARGO_BUILD_JOBS=4` and this worktree's own
 `CARGO_TARGET_DIR=~/Code/ms20-circuit-w-jfet/target`.
 The simulator is ngspice 47, started through the kit or `scripts/ngspice.sh`.

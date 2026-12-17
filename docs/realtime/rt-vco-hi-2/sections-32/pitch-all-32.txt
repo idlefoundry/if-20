@@ -1,4 +1,4 @@
-# ngspice 47; '(by hand)' = run on the Windows machine (C:\Spice64) from the decks pitch_cached wrote (the test's decks character for character, wrdata added); the rest from omarchy's test cache. Model at commit 46ce47c.
+# ngspice 47; '(by hand)' = run on the Windows machine (C:\Spice64) from the decks pitch_cached wrote (the test's decks character for character, wrdata added); the rest from the Linux workstation's test cache. Model at commit 46ce47c.
 vco2 1 sections, 1.0461 V: 521.1092 Hz, ngspice 521.1109 Hz, -0.00563 cents
 vco2 1 sections, 2.0941 V: 1043.8653 Hz, ngspice 1043.8684 Hz, -0.00512 cents
 vco2 1 sections, 4.1914 V: 2087.5745 Hz, ngspice 2087.5763 Hz, -0.00149 cents (by hand)

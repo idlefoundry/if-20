@@ -25,7 +25,7 @@ fn main() {
    }
    windows.push(json!({"window":id,"start_seconds":start,"end_seconds":end,"nodes":nodes}));
   }
-  note::write_json(&out.join("trace-evidence.json"),&json!({"machine":"omarchy","ngspice":"ngspice-47","source":"retained native plot0.raw, no transient rerun","case":case,"windows":windows})).unwrap();
+  note::write_json(&out.join("trace-evidence.json"),&json!({"machine":"lab-linux","ngspice":"ngspice-47","source":"retained native plot0.raw, no transient rerun","case":case,"windows":windows})).unwrap();
   let evidence=&windows[1]["nodes"];
   for node in ["vco1_ramp","vco2_ramp","lp_out","signal_output"] {println!("{} steady {node}: {}",case.id(),evidence[node]);}
  }

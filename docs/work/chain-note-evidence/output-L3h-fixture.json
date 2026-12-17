@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "group": "Output",
   "setup": {
@@ -105,7 +105,7 @@
         "identity": {
           "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -298,7 +298,7 @@
       "deck_sha256": "4f4a00a7ef73582653a6092b2706a6bbb2cb88a34b4c01b3f8c880142c42dc4f",
       "raw_sha256": "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "L1",
         "status": "completed",
         "command": [
@@ -433,7 +433,7 @@
       "f575143c4893da161ca7d86073f9256bbd5dfdf04e4f94944c5c29c4989348ca",
       "9b80ae5648c0936c29aba6ad67fe2d05d24cc6d876fcca926e618d6c78c3c7b5"
     ],
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47"
   },
   "cache_key": "676e2d32573dcdfeeb34c84f54789ae4d41a1c14992dc85575301dded5194898"

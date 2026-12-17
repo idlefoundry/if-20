@@ -1,7 +1,7 @@
 # Council fixes report, 2026-11-09
 
 Branch `w/council-fixes`, based on `origin/w/realtime` at `947d740`; no push or merge.
-All runs were on omarchy, at nice 19 and idle I/O, four Cargo jobs, the task's own target/cache, offline Cargo and the shared ngspice runner.
+All runs were on the Linux workstation, at nice 19 and idle I/O, four Cargo jobs, the task's own target/cache, offline Cargo and the shared ngspice runner.
 
 1. Missing requested cut parts now fail. Each filter/VCA has its drawn loads; native KLM-307 receivers retain necessary replays. The cuts and qualification limits are in `docs/circuit/block-chain.md`. Tests: `requested_cut_parts_must_exist_in_the_selected_build` and `every_cut_retains_connected_loads_for_both_filters_and_both_vcas` (all combinations, local fixtures, complete decks, terminal connections and duplicate identities). Commits: `90f774c`, `ad3eda6`, `a2238c4`.
 2. CD4007's unchanged 2.5 pF is explicitly assumed, with the pins 5/9 VSS topology and VDD modelling choice. A6/A30 are corrected; the historical source claim is withdrawn. Test: `cd4007_channel_pad_charge_is_an_explicit_assumption`. Commits: `575d14a`, `2d86d66`.
@@ -17,7 +17,7 @@ All runs were on omarchy, at nice 19 and idle I/O, four Cargo jobs, the task's o
 | CHGTOL 1e-18, TRTOL 1 | 2.750875 | 44.875 | 9.174 | -29.769 | 9.321 |
 | Combination | 2.763083 | 57.083 | 17.215 | -24.302 | 6.318 |
 
-The loaded threshold is 2.706000 V; VCO 1 saw RMS is 0.282513 V. Both mixer wipers are electrical 0.5 in separate 600 ms runs, measured over 590–600 ms. No case crosses comparator zero: none makes a full bipolar pulse. No default, drawn part or trim changed. The owner and lead decide any following change. Exact decks, logs, hashes and method are in `docs/work/council-fixes-evidence/`; raw files remain in the named omarchy cache. No listening audio was generated.
+The loaded threshold is 2.706000 V; VCO 1 saw RMS is 0.282513 V. Both mixer wipers are electrical 0.5 in separate 600 ms runs, measured over 590–600 ms. No case crosses comparator zero: none makes a full bipolar pulse. No default, drawn part or trim changed. The owner and lead decide any following change. Exact decks, logs, hashes and method are in `docs/work/council-fixes-evidence/`; raw files remain in the named Linux workstation cache. No listening audio was generated.
 
 6. `docs/work/clone-session-3-plan.md` gives where/how to measure saw, threshold and duty at two pitches, every EG2 control separately, both filter dials and VCA gain versus measured EG2 volts, with the decision each settles. It distinguishes clone evidence from original-unit questions. Commit: `72e250d`.
 

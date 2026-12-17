@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "recorded_utc": "2026-11-04T21:49:35.719908+00:00",
   "source_commit": "404ad48",
   "environment": {
@@ -64,7 +64,7 @@
       "passed": 2
     }
   },
-  "scope": "Updated Rust replay writer and D54 protocol; every run remains on omarchy as the lead reconfirmed.",
+  "scope": "Updated Rust replay writer and D54 protocol; every run remains on the Linux workstation as the lead reconfirmed.",
   "protocol_sources_sha256": {
     "offset/run.py": "73c30145f13c8868095b9d2911e0c8f1e80218fff661b996a35b5cd0c709da65",
     "offset/study.py": "74a1f21b2a87f199982042e744b267a8d3cce622edbbdcf567c6134cb660230e",

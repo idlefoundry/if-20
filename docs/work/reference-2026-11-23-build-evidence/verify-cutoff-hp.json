@@ -1,7 +1,7 @@
 {
   "build": "ref",
   "law": "cutoff-hp",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "rows": [
     {
       "mark": 0,

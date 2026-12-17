@@ -1,4 +1,4 @@
-Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
+Date: 2026-11-08. Machine: lab-linux. Baseline: c3cd57b. Branch: w/patch-gates.
 Command: ~/.cache/ms20-target-patch-gates/debug/ms20-lab patch-gates ~/worktrees/ms20-circuit/wt-c889e0ad/docs/work/patches-gates
 Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
 CARGO_TARGET_DIR=~/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.

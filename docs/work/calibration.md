@@ -51,7 +51,7 @@ adjusted so, and the reference uses the adjusted circuit.
 
 ## Machines
 
-omarchy, through the kit's slots; check `uptime`. Another worker runs the convergence study at
+Linux workstation, through the kit's slots; check `uptime`. Another worker runs the convergence study at
 the same time: share the machine's four slots, don't wait on each other.
 
 ## Don't touch

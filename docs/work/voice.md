@@ -57,7 +57,7 @@ settings, other users' processes. No push, no merge, no download.
 
 ## The machine
 
-Check `uptime` before each long run; if omarchy's load is above 24, say so and wait. ngspice
+Check `uptime` before each long run; if the Linux workstation's load is above 24, say so and wait. ngspice
 only through `plugin-kit-spice`.
 
 ## Done when

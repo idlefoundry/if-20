@@ -982,7 +982,7 @@ pub fn run_gate(
             .parse::<f64>()
             .map_err(|e| e.to_string())?;
         if !load.is_finite() || load >= 24.0 {
-            return Err("patch gate requires omarchy load below 24".into());
+            return Err("patch gate requires host load below 24".into());
         }
     }
     let deck = gate_deck(patch)?;

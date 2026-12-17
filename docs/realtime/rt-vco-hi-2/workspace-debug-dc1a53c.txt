@@ -1,4 +1,4 @@
-commit dc1a53c, started 2026-11-09T16:12:48-05:00 on omarchy, TMPDIR and MS20_EG2_EVENTS under ~/.cache/ms20-rt-vco-hi-2/tmp/ws4
+commit dc1a53c, started 2026-11-09T16:12:48-05:00 on the Linux workstation, TMPDIR and MS20_EG2_EVENTS under ~/.cache/ms20-rt-vco-hi-2/tmp/ws4
 exit 0 at 2026-11-09T16:21:19-05:00
      Running unittests src/lib.rs (ms20-3a87616dd5d170de)
 test result: ok. 30 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.51s

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "purpose": "Exact private input copies for reproduction; no simulation is rerun and no running fixture changes.",
   "files": [
     {

@@ -1,6 +1,6 @@
 # Block-chain study records
 
-The worker's source and report live on `w/block-chain`. All runs here use omarchy's
+The worker's source and report live on `w/block-chain`. All runs here use the Linux workstation's
 ngspice 47 through plugin-kit-spice, at nice 19 and idle I/O priority. Builds use
 `CARGO_TARGET_DIR="$PWD/target/block-chain"` and `CARGO_BUILD_JOBS=4`, offline.
 

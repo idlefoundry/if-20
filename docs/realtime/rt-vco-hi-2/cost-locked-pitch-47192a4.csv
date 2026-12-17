@@ -1,4 +1,4 @@
-# omarchy, paced at 256 frames and 48 kHz under the exclusive timing lock (scripts/realtime/bench_pitch.sh), model at 47192a4; uptime inside the lock:
+# Linux workstation, paced at 256 frames and 48 kHz under the exclusive timing lock (scripts/realtime/bench_pitch.sh), model at 47192a4; uptime inside the lock:
  17:01:17 up 20 days, 21:08, 11 users,  load average: 4.08, 3.22, 3.89
 case,run,mean_us_per_sample,worst_block_us,worst_block_cpu_us,worst_block_switches,worst_block,allocations,checksum
 held-c3,1,0.066851,693.682,23.820,2,54,0,2118767.561694677

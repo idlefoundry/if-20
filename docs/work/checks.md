@@ -40,7 +40,7 @@ noise was caught only by its manual's own check).
 
 ## Machines
 
-omarchy through the kit's slots (check `uptime`); long runs (the 10 s and 20 s envelopes) may go
+Linux workstation through the kit's slots (check `uptime`); long runs (the 10 s and 20 s envelopes) may go
 to the Windows machine (`ssh windows`; the lab builds there with cargo 1.97.1; clone the
 repository's branch into `C:\Users\lab\Code\ms20-circuit-checks`; ngspice 47 at
 `C:\Spice64`), recording the machine for each figure.

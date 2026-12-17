@@ -132,7 +132,7 @@ These are the owner's standing rules.
   Never change a drawn value without recording it as an erratum (with evidence) or a deviation
   (with the owner's approval).
 - **The machines are shared** (the shared-machine rules):
-  - Sessions on omarchy start at nice -8, so `nice -n 19` reaches only 11. Workers are started
+  - Sessions on the Linux workstation start at nice -8, so `nice -n 19` reaches only 11. Workers are started
     at nice 19 (`nice -n 27`), and everything they start inherits it.
   - ngspice only through `plugin-kit-spice` or `scripts/ngspice.sh`: four slots for the whole
     machine, the timing lock held shared. Builds with `CARGO_BUILD_JOBS=4`, under
@@ -140,7 +140,7 @@ These are the owner's standing rules.
   - Kill only your own processes, by exact PID, after reading the command line. Never
     `pkill -f`. No system settings.
   - Long runs may go to the Windows machine (ngspice 47 at `C:\Spice64`) or the Mac (Homebrew's
-    ngspice 47) when omarchy is busy; check each is idle first. Record the machine that made
+    ngspice 47) when Linux workstation is busy; check each is idle first. Record the machine that made
     every file: results differ between builds in their last bits, so a file is regenerated on
     the machine that made it.
 - **No fixed time-chunking and no fixed pauses.** The earlier brief's "2-minute chunks" and its

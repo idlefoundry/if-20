@@ -1,6 +1,6 @@
 # Task: EG1 and the MG in real time (worker brief)
 
-Branch `w/rt-voice-eg1-mg`, worktree `~/Code/ms20-circuit-w-rt-voice-eg1-mg` on omarchy, from `1aface4` on
+Branch `w/rt-voice-eg1-mg`, worktree `~/Code/ms20-circuit-w-rt-voice-eg1-mg` on the Linux workstation, from `1aface4` on
 `w/reference-2026-11-23-build` (the reference-build line with `w/realtime`, `w/rt-vco-hi-2` and the KLM-307 VCA;
 `ms20::calibration::DEFAULT` is `REFERENCE_2026_11_23`). The lead merges; you never push or merge.
 

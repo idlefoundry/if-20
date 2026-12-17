@@ -61,7 +61,7 @@ Do not launch a general convergence campaign or replace the failed comparison.
 
 Use only the checkout and branch supplied to you, with your own
 CARGO_TARGET_DIR=~/.cache/ms20-target-joined-startup. Check nice; heavy commands
-must run at nice 19 under ionice -c3 and CARGO_BUILD_JOBS=4. omarchy only,
+must run at nice 19 under ionice -c3 and CARGO_BUILD_JOBS=4. Linux workstation only,
 ngspice 47 through plugin-kit-spice or scripts/ngspice.sh, with the machine-wide
 four slots and shared timing lock. No fixed pauses or time-chunking.
 Original cache, read-only: ~/.cache/ms20-chain-joined/native/joined-L3.

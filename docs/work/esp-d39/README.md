@@ -5,7 +5,7 @@ ends at 1000 Hz, the highest passing candidate among 1000, 1050 and 1100 Hz.
 The 1 mV guard, 200 ms wait, integer-cycle windows of at least 100 ms and
 three cycles, cards, parts, trims and solver options are unchanged.
 
-Both new traces complete on omarchy with ngspice 47, through the pinned kit's
+Both new traces complete on the Linux workstation with ngspice 47, through the pinned kit's
 four shared slots and timing lock, at nice 19 under `ionice -c3`. Each has a
 600 CPU-second limit, default tolerances, Gear order 2 and a 5 us maximum step.
 The 1000 Hz trace is reused from the cache and revalidated by the lab.

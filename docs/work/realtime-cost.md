@@ -26,7 +26,7 @@ owner decides where the shared solver lives.
 ## The task and why
 
 The CA-72 chose its numerical methods before it knew its CPU budget and spent days of exact work
-ending 3.8 times over it. Here the cost comes first. Measure, on omarchy, what the three costliest
+ending 3.8 times over it. Here the cost comes first. Measure, on the Linux workstation, what the three costliest
 paths of the MS-20's voice cost in real time, two ways each, so the lead can fix the methods and each
 block's slice of the budget before the model is built.
 
@@ -66,7 +66,7 @@ The two ways:
   a fresh ngspice run made through `scripts/ngspice.sh` with `REQUIRE_NGSPICE=1`; report the largest
   differences (harmonics in dB for the filters, volts for EG2) for A and B.
 - **The costs**, in microseconds per 48 kHz output sample (and the share of a core), for each path and
-  way: release build, one thread, on omarchy, under the timing lock held exclusively
+  way: release build, one thread, on the Linux workstation, under the timing lock held exclusively
   (`flock ~/.cache/daw-timing.lock`) at nice 19, `uptime` before and after, each figure the median of at
   least five runs of at least 2 s of audio, with the worst 256-frame block too. Also the counts of Newton
   iterations per sample.

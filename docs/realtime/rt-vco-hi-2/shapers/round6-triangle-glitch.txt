@@ -1,4 +1,4 @@
-# Windows ngspice 47 references settled from 1 s; model at the commit that adds this file (omarchy): the triangle with its reset glitch prepared at device level per current, the coupling capacitor started at its fixed point; scripts/realtime/compare_shapers.py (SHAPER_DIR, PREROLL=1.0).
+# Windows ngspice 47 references settled from 1 s; model at the commit that adds this file (Linux workstation): the triangle with its reset glitch prepared at device level per current, the coupling capacitor started at its fixed point; scripts/realtime/compare_shapers.py (SHAPER_DIR, PREROLL=1.0).
 vco1-8-c1 saw: harmonics 1-20 within 0.0016 dB (of 20 above -60 dB); fundamental ngspice 1.71006 V model 1.71027 V
 vco1-8-c1 triangle: harmonics 1-20 within 0.0406 dB (of 20 above -60 dB); fundamental ngspice 0.89720 V model 0.89734 V
 vco1-8-c1 pulse: harmonics 1-20 within 0.1132 dB (of 20 above -60 dB); fundamental ngspice 1.13297 V model 1.13299 V; duty ngspice 0.51236 model 0.51166

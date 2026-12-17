@@ -92,7 +92,7 @@ to 0.73 V (the sawtooth's reset at FREQ 10), so it cannot be a jump.
 thread cannot. So the MG is prepared once a process (`Grid::shared`, keyed by the build's FREQ law
 and the MG's parts) at FREQ's eleven marks (the build's law: on 2026-11-23 the measured fractions,
 on 2026-11-06 tenths) by 21 WAVE positions (tenths, with 0.005, 0.01, 0.02, 0.035, 0.05 and their
-mirrors towards the sawtooth ends), on up to eight threads (about 1 to 3 s on omarchy, loaded).
+mirrors towards the sawtooth ends), on up to eight threads (about 1 to 3 s on the Linux workstation, loaded).
 A panel interpolates bilinearly: the slope as the rate chain's and VR26's exact resistances
 `-q share / (C (Rth + R154 + Ron + Rpath))` with a prepared correction `vx` (the gate currents' and
 the JFET's share, as a voltage, smooth across the grid), the rest directly, the transitions'

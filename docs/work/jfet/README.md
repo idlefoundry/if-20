@@ -1,6 +1,6 @@
 # The 2SK30A switching cards
 
-All files in this directory were made on omarchy with ngspice 47 on
+All files in this directory were made on the Linux workstation with ngspice 47 on
 2026-10-07. The task starts from merge 198ed59, incorporating convergence
 commit 203d200. No source was downloaded. The Toshiba sheet is the cached
 `~/.cache/ms20-sources/2SK30A.pdf`, a three-page 1997-04-10 2SK30ATM sheet.

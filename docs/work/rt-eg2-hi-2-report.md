@@ -1,6 +1,6 @@
 # Report: EG2's switching events as logic (rt-eg2-hi-2)
 
-Branch `w/rt-eg2-hi-2`, from `w/rt-eg2-hi` at 78bc940, on omarchy. EG2 is complete at HI in
+Branch `w/rt-eg2-hi-2`, from `w/rt-eg2-hi` at 78bc940, on the Linux workstation. EG2 is complete at HI in
 `crates/ms20/src/hi/eg2_events.rs`: the accepted contour, restarted at every gate change, and its
 events. It meets fidelity on every case but misses the cost on one and the one-sample event gate on
 five slow ones. No part, trim, card or reference netlist was changed; no audio was rendered.

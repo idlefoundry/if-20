@@ -1,5 +1,5 @@
 The block chain is implemented on w/block-chain, but the reference remains incomplete.
-All runs were made on omarchy with ngspice 47, Gear order 2, nice 19 and idle I/O priority through plugin-kit-spice.
+All runs were made on the Linux workstation with ngspice 47, Gear order 2, nice 19 and idle I/O priority through plugin-kit-spice.
 The four groups retain all thirteen voice sections, the ring's internal loading, the shared filter rail and headphone loads.
 Every cut is an ideal inline PWL source with every accepted upstream point, and an explicit drawn passive load upstream.
 The exact netlist and replay hashes, solver, machine and simulator version identify each cache entry.

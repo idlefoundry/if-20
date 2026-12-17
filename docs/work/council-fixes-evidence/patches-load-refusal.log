@@ -22,13 +22,13 @@ failures:
 ---- every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start stdout ----
 
 thread 'every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start' (363851) panicked at crates/ms20-lab/tests/patches.rs:320:37:
-normal: patch gate requires omarchy load below 24
+normal: patch gate requires host load below 24
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 ---- cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool stdout ----
 
 thread 'cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool' (363848) panicked at crates/ms20-lab/tests/patches.rs:472:51:
-valid source gate: "patch gate requires omarchy load below 24"
+valid source gate: "patch gate requires host load below 24"
 
 
 failures:

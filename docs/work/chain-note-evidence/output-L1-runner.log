@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "case": "output-L1",
   "status": "completed",
   "command": [

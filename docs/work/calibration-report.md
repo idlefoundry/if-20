@@ -1,6 +1,6 @@
 The D38 confirmation is blocked by shared previous-note readiness.
 The tested code is 1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf, with D39 and D40.
-All new files were made on omarchy with ngspice 47 through the kit's slots.
+All new files were made on the Linux workstation with ngspice 47 through the kit's slots.
 Gear order 2, default tolerances and the lab's 2 us maximum step were used.
 Heavy work ran at nice 19, idle I/O, four Cargo jobs and this worktree's target.
 No solver, card, section part, startup wait or measurement guard was changed.
@@ -23,7 +23,7 @@ Calibration.md marks all earlier pitch, filter and scale tables as pre-D38 histo
 The reboot interrupted the former slow test; no passing result was claimed.
 
 The midpoint re-derivation ran once to its end: FAILED, 0 passed, 1 failed,
-10 filtered out, exit 101, after 551.95 seconds on omarchy.
+10 filtered out, exit 101, after 551.95 seconds on the Linux workstation.
 Its launch load was 4.54, below the requested Windows threshold of 24.
 Both VCO1 endpoints fail: vco1_ramp never meets the ten-cycle 0.1 percent limit.
 Its candidate remains at midpoints, with no adjustment or scale finding.

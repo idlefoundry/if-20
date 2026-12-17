@@ -1,6 +1,6 @@
 # The voice's first measured attempt.
 
-The 2026-10-06 attempt on omarchy failed before its note began. It cannot size a
+The 2026-10-06 attempt on the Linux workstation failed before its note began. It cannot size a
 reference set or establish sustained CPU seconds per second of audio.
 The evidence is in `../work/voice-first-run/`, made from commit `2c66ae6`.
 
@@ -113,7 +113,7 @@ shared slots and the shared timing lock; all runs use nice 19 and idle I/O.
 `examples/bounded.rs` applies `ulimit -t 120` inside the simulator wrapper as
 well as the outer lab command. Bash records user plus system CPU time even
 when the kernel kills ngspice. Slight overshoots reflect kernel accounting.
-All runs were on omarchy, AMD Ryzen 7 7800X3D, ngspice 47, SPARSE 1.3.
+All runs were on the Linux workstation, AMD Ryzen 7 7800X3D, ngspice 47, SPARSE 1.3.
 The parts, models, controls, free operating point, named kicks and solver
 options above remain unchanged. The prefixes keep the original 5 ms noise
 knots. `.save all` adds internal probes; `rusage all` prints statistics.

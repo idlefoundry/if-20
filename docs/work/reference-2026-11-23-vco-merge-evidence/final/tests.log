@@ -402,7 +402,7 @@ Block oscillators SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maxim
 Block control SolverOptions { method: Gear, reltol: 0.001, trtol: 7.0, maximum_step_seconds: 2e-6 } in ~/.cache/ms20-vcomerge/tmp/.tmprA1b0Y/038063e02251a6e098be45bef7099a5134f051e3656ab4c2a41f6cf5235c022d
 
 thread 'native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes' (3090131) panicked at crates/ms20-lab/tests/block_chain.rs:408:10:
-native attached input stage: "omarchy load must be below 24"
+native attached input stage: "host load must be below 24"
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 

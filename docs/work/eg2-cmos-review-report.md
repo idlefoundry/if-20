@@ -1,6 +1,6 @@
 # EG2 CMOS review at parent f973f39
 
-Fresh independent review, read-only, on omarchy. No simulator, build,
+Fresh independent review, read-only, on the Linux workstation. No simulator, build,
 test run or download. All four cached sources, the cited ngspice 47 files and the
 retained D67 trace and history rehash correctly. Evidence: `eg2-cmos-review-evidence/`.
 Result: no transcription or model defect is demonstrated. The wiring is faithful; the

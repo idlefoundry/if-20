@@ -770,7 +770,7 @@ fn load_guard() -> Result<(), String> {
     // This changes admission only; all simulator slots and timing locks remain.
     let share_slots = std::env::var_os("MS20_CHAIN_SHARE_SLOTS").is_some_and(|value| value == "1");
     if !load.is_finite() || (load >= 24. && !share_slots) {
-        return Err("omarchy load must be below 24".into());
+        return Err("host load must be below 24".into());
     }
     Ok(())
 }
@@ -852,7 +852,7 @@ pub fn run(
         RunOptions::default(),
     )
 }
-/// D48 explicitly runs on busy omarchy through the kit's slots, without waiting
+/// D48 explicitly runs on a busy Linux workstation through the kit's slots, without waiting
 /// for another worker. All numerical, cache and start guards remain in force.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn run_calibration(

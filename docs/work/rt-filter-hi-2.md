@@ -38,8 +38,8 @@ the filters' own equations.
    worker measured: default, LP 7 PEAK 7, and the costliest settings (both PEAKs 10, high CUTOFF,
    the hottest drive). The slice is **1.2 us a sample** for both filters and the VCA.
 5. Tables in `docs/realtime/cost.md` and `docs/realtime/fidelity.md`; a labelled listening
-   comparison with ngspice on the project's Tailscale page (the shared-machine rules, "Deliver listening
-   previews"), verified from another tailnet machine.
+   comparison with ngspice on the project's local-network listening page (the shared-machine rules, "Deliver listening
+   previews"), verified from another local-network machine.
 
 If the slice cannot be met faithfully, stop and say by how much, what costs it, and what would
 change it.
@@ -49,7 +49,7 @@ change it.
 Your own checkout, on a new branch from the first prototype:
 `git fetch origin && git switch -c w/rt-filter-hi-2 <the commit 6d93f01 of w/rt-filter-hi>` (the
 lead pushes `w/rt-filter-hi` before you start). Your own `CARGO_TARGET_DIR`
-(`~/.cache/ms20-target-rt-filter-hi-2`). omarchy, at nice 19 under `ionice -c3`,
+(`~/.cache/ms20-target-rt-filter-hi-2`). Linux workstation, at nice 19 under `ionice -c3`,
 `CARGO_BUILD_JOBS=4`; ngspice only through the lab's runner.
 
 ## Don't touch

@@ -1,6 +1,6 @@
 # Evidence for the reference build `REFERENCE_2026_11_23`
 
-Written by `crates/ms20-lab/examples/reference_2026_11_23_fit.rs` on omarchy, ngspice 47 through
+Written by `crates/ms20-lab/examples/reference_2026_11_23_fit.rs` on the Linux workstation, ngspice 47 through
 plugin-kit-spice's slots, 2026-11-23. See `../reference-2026-11-23-build-report.md`.
 
 - `fit-*.json`: the fits (`fit-cutoff`, `fit-peak`, `fit-level`, `fit-mg`, `fit-porta`, `fit-pw`, `fit-eg`,
@@ -22,7 +22,7 @@ plugin-kit-spice's slots, 2026-11-23. See `../reference-2026-11-23-build-report.
 
 ## Round 2 (`round2/`)
 
-Written by `crates/ms20-lab/examples/reference_2026_11_23_round2_fit.rs` on omarchy, ngspice 47 through
+Written by `crates/ms20-lab/examples/reference_2026_11_23_round2_fit.rs` on the Linux workstation, ngspice 47 through
 plugin-kit-spice's slots, 2026-11-23. See the report's part "Round 2".
 
 - `fit-*.json`: the fits. They cover `fit-fm` (both pots, each alone), `fit-depth-{lp,hp}-{eg2,mg}`,
@@ -41,7 +41,7 @@ plugin-kit-spice's slots, 2026-11-23. See the report's part "Round 2".
 ## The owner's answers (`owner/`)
 
 Written by `crates/ms20-lab/examples/reference_2026_11_23_fit.rs` and `reference_2026_11_23_round2_fit.rs` on
-omarchy, ngspice 47 through plugin-kit-spice's slots, 2026-11-24. See the report's part "Owner's answers".
+Linux workstation, ngspice 47 through plugin-kit-spice's slots, 2026-11-24. See the report's part "Owner's answers".
 
 - `fit-vca-ref.json`: the KLM-307 VCA on the reference build against the SUSTAIN marks.
 - `probe-vca-large-ref.json`, `probe-vca-large-d87.json`: each VCA's 1 kHz gain at SUSTAIN 10 against the
@@ -74,7 +74,7 @@ omarchy, ngspice 47 through plugin-kit-spice's slots, 2026-11-24. See the report
 ## The high-pass PEAK reading (`hp-peak/`)
 
 Written by `crates/ms20-lab/examples/reference_2026_11_23_fit.rs` and `reference_2026_11_23_round2_fit.rs` on
-omarchy, ngspice 47 through plugin-kit-spice's slots, 2026-11-24, on the loaded bench (LP OUT loaded by the KLM-307
+Linux workstation, ngspice 47 through plugin-kit-spice's slots, 2026-11-24, on the loaded bench (LP OUT loaded by the KLM-307
 VCA at SUSTAIN 10). See the report's part "High-pass PEAK reading".
 
 - `probe-hp-peak-offset-ref.json`, `probe-hp-peak-offset-ref-rev2.json`: each high-pass at CUTOFF 6 and PEAK 0 to 8
@@ -94,7 +94,7 @@ VCA at SUSTAIN 10). See the report's part "High-pass PEAK reading".
 ## The open take through the laws (`open-take/`)
 
 Written by `crates/ms20-lab/examples/reference_2026_11_23_fit.rs` and `reference_2026_11_23_round2_fit.rs` on
-omarchy, ngspice 47 through plugin-kit-spice's slots, 2026-11-24, on the loaded bench with the open take and the
+Linux workstation, ngspice 47 through plugin-kit-spice's slots, 2026-11-24, on the loaded bench with the open take and the
 unmeasured filter at the CUTOFF laws' marks 0 (high-pass) and 10 (low-pass). See the report's part "Open take through
 the laws".
 

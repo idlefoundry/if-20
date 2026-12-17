@@ -87,7 +87,7 @@ is authorized. The lead reviews the observation and any next remedy separately.
 ## Machine, code scope and checks
 
 Use the supplied checkout/branch only. Own CARGO_TARGET_DIR is
-~/.cache/ms20-target-solver-observation. omarchy only; check nice. All builds and
+~/.cache/ms20-target-solver-observation. Linux workstation only; check nice. All builds and
 heavy analysis run at nice 19 under ionice -c3, CARGO_BUILD_JOBS=4; make uses at
 most four jobs too. No fixed pauses/time chunks. No other processes or settings.
 

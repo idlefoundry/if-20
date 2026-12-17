@@ -31,7 +31,7 @@ oscillators have an L3 preview but no reference, and filters collapse. Output ha
 complete recorded filter input. No default note WAV or final-output comparison exists.
 The first two whole-voice studies remain below as history.
 
-All runs use omarchy, ngspice 47, Gear order 2, unchanged device cards and factory trims,
+All runs use the Linux workstation, ngspice 47, Gear order 2, unchanged device cards and factory trims,
 ideal rails, nice 19 and idle I/O priority through plugin-kit-spice's slots and timing lock.
 Each simulation has a 1200 CPU-second bound. Analysis time is ngspice's reported CPU time;
 wall time includes parsing and slot waits. Group child CPU was not separately measured.

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "simulator": "ngspice 47",
   "requested_seconds": 0.3,
   "maximum_step_seconds": 2e-6,

@@ -1,6 +1,6 @@
 # The typed voice's first run
 
-Made on omarchy with ngspice 47, on 2026-10-07. This directory records a
+Made on the Linux workstation with ngspice 47, on 2026-10-07. This directory records a
 startup failure. No WAV or output pitch and envelope measurement exists.
 The simulator finished both prefixes; the note command's startup guard failed.
 

@@ -70,7 +70,7 @@ def measure(directory):
         return convert(re.search(r"^" + re.escape(label) + r" = (\S+)", log, re.M)[1])
 
     result = {
-        "machine": "omarchy", "simulator": "ngspice 47",
+        "machine": "lab-linux", "simulator": "ngspice 47",
         "deck_sha256": hashlib.sha256(deck.encode()).hexdigest(),
         "requested_seconds": requested, "saved_points": len(time),
         "accepted_points": statistic("Accepted timepoints", int),

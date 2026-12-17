@@ -14,4 +14,4 @@ reused in the corrected study. No part, card, trim or solver target changed.
 | L1 | complete | 101.339 | 0 |
 | L3 | simulator-failure | 52.295 | 143 |
 
-Excluded child CPU cost is 242.645 s on omarchy.
+Excluded child CPU cost is 242.645 s on the Linux workstation.

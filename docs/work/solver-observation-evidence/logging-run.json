@@ -13,7 +13,7 @@
   "child_system_cpu_seconds": 8.189758000000001,
   "log": "~/.cache/ms20-solver-observation/logging/one-run/console.log",
   "log_sha256": "a7b746848977d387ddec403943961e529849d2165a9f2742a59eb18c32dad871",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "tool": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Thu Nov  5 18:03:16 UTC 2026\n******",
   "environment": {
     "NGSPICE": "~/.cache/ms20-solver-observation/logging/build/src/ngspice",

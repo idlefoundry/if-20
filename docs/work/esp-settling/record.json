@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "reviewed_source": "target/aux-runs/25511967aa7358e5cc616e31fda91ffd943f36b490c5205658c056f709f573d0/circuit.cir",
   "duration_seconds": 2.0,

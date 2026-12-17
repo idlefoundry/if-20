@@ -1,6 +1,6 @@
 # Council pulse study, 2026-11-09
 
-All six runs completed on omarchy with ngspice 47, at nice 19 and idle I/O
+All six runs completed on the Linux workstation with ngspice 47, at nice 19 and idle I/O
 priority through `plugin-kit-spice`'s slots and shared timing lock. The invocation
 was `cargo run -p ms20-lab --example council_pulse --
 ~/.cache/ms20-council-pulse-20261109`, with offline Cargo,

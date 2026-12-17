@@ -1,4 +1,4 @@
-# omarchy, ngspice 47 through the lab's runner (tests/vco_pitch.rs's decks, measured after 0.5 s), the 19 of 32 cases complete on 2026-11-09 09:15; the model is pitch_probe's (table into the full core's map)
+# Linux workstation, ngspice 47 through the lab's runner (tests/vco_pitch.rs's decks, measured after 0.5 s), the 19 of 32 cases complete on 2026-11-09 09:15; the model is pitch_probe's (table into the full core's map)
 vco1 1 sections cv 1.0461 V: model +0.01237 cents
 vco1 2 sections cv 1.0461 V: model +0.01499 cents
 vco1 2 sections cv 2.0941 V: model +0.01253 cents

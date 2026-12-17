@@ -33,7 +33,7 @@ those two groups, so they can be run there now.
 
 Work in your own checkout on a new branch from the unmerged block chain:
 `git switch -c w/calibration-2 w/block-chain`. Use your own `CARGO_TARGET_DIR`
-(`~/.cache/ms20-target-calibration-2`). omarchy only, through the kit's slots; it is heavily
+(`~/.cache/ms20-target-calibration-2`). Linux workstation only, through the kit's slots; it is heavily
 loaded by other jobs, which the slots and the lock handle. Check `nice` first; run builds and
 simulations so they sit at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another
 worker (korg35-devices) simulates at the same time: share the slots, don't wait on each other.

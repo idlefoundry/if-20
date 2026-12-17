@@ -11,7 +11,7 @@ measurements of an original instrument.
 
 The primary source is `Korg_MS-20_Service_Manual.pdf`, PDF page 4, printed page 3,
 KLM-127 OLD PRODUCTION. Its SHA-256 is fixed in [sources/manifest.tsv](sources/manifest.tsv).
-On omarchy on 2026-10-06, its page was rendered at 150 dpi to 2481 x 1755 pixels;
+On Linux workstation on 2026-10-06, its page was rendered at 150 dpi to 2481 x 1755 pixels;
 the supply was read in the 800 x 350 +80 +200 crop. The archive's supply paragraph
 in `docs/ms20/transcription.md` and `crates/daw-ms20-lab/src/power.rs`, read only,
 provided the second reading. The cached service PDF and regulator sheets had
@@ -152,7 +152,7 @@ this task. The resistive loads are respectively 178.571429 ohm, 1250 ohm and
 omit realistic supply currents, so this is the voice model's own draw, not a
 certified complete instrument load. Regulator quiescent currents are additional.
 
-All four cases were run on **omarchy, ngspice 47, 2026-10-06**, in debug
+All four cases were run on **Linux workstation, ngspice 47, 2026-10-06**, in debug
 through `plugin-kit-spice`, at nice 19 and idle I/O priority. The machine, deck
 SHA-256, analysis command and setup are in [power-results.json](power-results.json).
 The bench uses ngspice's default tolerances, Gear order 2 and a maximum 20 us
@@ -244,7 +244,7 @@ REQUIRE_NGSPICE=1 CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR="$PWD/target" ionice -c3 c
 
 `MS20_POWER_CACHE` chooses the cache root; absent it, the bench uses
 `target/power-runs`. Complete netlist, analysis commands, ngspice version and
-machine key each run's directory. Regeneration uses omarchy's ngspice build;
+machine key each run's directory. Regeneration uses the Linux workstation's ngspice build;
 other builds may differ in their last bits. Cache contents are parsed and checked
 on reuse. Use a fresh, caller-chosen cache root for a new simulation.
 

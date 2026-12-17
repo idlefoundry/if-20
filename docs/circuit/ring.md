@@ -38,7 +38,7 @@ checks the reviewed netlist's values and nodes. `pitch_inventory_classes_and_pac
 checks the named inventory classes and package pins. The range and selector
 positions are enforced by `range_and_waveform_contacts_follow_the_drawing`.
 `each_pitch_section_and_all_six_together_converge_for_five_ms` checks each
-section and all six joined, on omarchy with ngspice 47, at default tolerances
+section and all six joined, on the Linux workstation with ngspice 47, at default tolerances
 and Gear order 2. That 5 ms test establishes convergence and complete finite
 input, not factory calibration or a rendered reference note.
 

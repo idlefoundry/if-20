@@ -1,6 +1,6 @@
 # Solver observation at parent 2c795b4
 
-Exactly two research transients ran on omarchy through scripts/ngspice.sh.
+Exactly two research transients ran on the Linux workstation through scripts/ngspice.sh.
 The unmodified baseline and logging twin both match all 680 stock times,
 29 voltage vectors, initialization, failure text and nine checked counters.
 Both remain failures at 0.578051902811 ms against the unchanged 0.3 s request.
@@ -31,7 +31,7 @@ The lead reviews the established rejection path and this remaining limit separat
 Evidence: solver-observation-evidence/ holds protocols, patch, identity gates,
 observation.json, trace excerpts, interpretation, provenance and verification logs.
 Full builds, logs, native plots and the immutable two-run ledger remain under
-~/.cache/ms20-solver-observation on omarchy; result-index.json hashes them.
+~/.cache/ms20-solver-observation on the Linux workstation; result-index.json hashes them.
 Baseline child CPU/wall: 0.937176/0.945505 s; logging: 11.380021/11.747393 s.
 Stock debug fmt, all-target Clippy and workspace tests pass: 168 passed,
 one existing ignored, exactly the three authorised exclusions. All 14 script tests pass.

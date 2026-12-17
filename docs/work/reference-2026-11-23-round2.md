@@ -1,6 +1,6 @@
 # Task: round 2's knob laws on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues the build task (`docs/work/reference-2026-11-23-build.md` and its report), which finished at ae588da.
 The lead merges; you never push or merge.
 
@@ -72,8 +72,8 @@ Also out of scope: the real-time models, the plug-in, `docs/decisions.md`, `docs
 As in `docs/work/reference-2026-11-23-build.md`: the shared-machine rules is binding (nice 19 under ionice, CARGO_BUILD_JOBS=4,
 ngspice only through the slots, kill only your own PIDs, never push or merge, no downloads, off-limits folders).
 
-- omarchy's /home has about 70 GB free, so keep your target directory and scratch small and delete them at the end.
-- The existing load guard ("load must be below 24") fails some tests when omarchy is busy. Rerun those alone when
+- the Linux workstation's /home has about 70 GB free, so keep your target directory and scratch small and delete them at the end.
+- The existing load guard ("load must be below 24") fails some tests when Linux workstation is busy. Rerun those alone when
   the load allows, and report which.
 - Add tests that pin each new fit and show one failing on a deliberately broken fit. The drawing and 2026-11-06
   builds' netlists must stay byte-identical.

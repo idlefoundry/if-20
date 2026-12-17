@@ -53,7 +53,7 @@ FILTER TYPE (HP 0, LP 10, peaks 0), each harmonic fitted by least squares over 2
 four times the noise, or more than 32 dB down, are left out: with the low-pass shut the response stops
 falling at about 40 dB down at every harmonic (see "Still differs").
 
-**The circuit** (`crates/ms20-lab/examples/filter_ac.rs`, ngspice 47 on omarchy). The isolated
+**The circuit** (`crates/ms20-lab/examples/filter_ac.rs`, ngspice 47 on the Linux workstation). The isolated
 filter bench (`filters::deck`, both filters, ideal rails) with its source replaced by an AC
 source at the high-pass input, an operating point, and an AC sweep of the low-pass output, relative to
 the same bench's open setting. A mark m is the cutoff pot's electrical fraction m/10 (the transcription's
@@ -246,7 +246,7 @@ its end except the last general-envelope take (EG2's release almost, not quite, 
 ## Added 2026-11-07: resonance at the takes' drive, VCO 2, EG2, REV 2
 
 Written on the owner's instruction of 2026-11-07, from the same takes. Circuit runs on
-omarchy (ngspice 47, `scripts/ngspice.sh`), kept on the lab share in `circuit-sweeps/2026-11-07-omarchy/`.
+Linux workstation (ngspice 47, `scripts/ngspice.sh`), kept on the lab share in `circuit-sweeps/2026-11-07-lab-linux/`.
 Nothing in the transcription, the trims or the defaults is changed; the proposals are D89 to D91.
 
 ### Resonance at the takes' drive
@@ -483,7 +483,7 @@ within 4.3 and 3.1 dB rms; HP 6 and 8, 15.6 and 18.3 dB (19.0 and 16.9), shapes 
 ```
 # on the Mac (numpy, scipy): the measurements
 python3 scripts/calibration/reference-2026-11-06/analyze_reference.py <capture project> out
-# on omarchy: the circuit's sweeps (needs the filter_ac example built, CARGO_TARGET_DIR its own)
+# on the Linux workstation: the circuit's sweeps (needs the filter_ac example built, CARGO_TARGET_DIR its own)
 scripts/calibration/reference-2026-11-06/run_ac.sh NAME HP_CUT HP_PEAK LP_CUT LP_PEAK [VR7 VR8]
 scripts/calibration/reference-2026-11-06/run_ac2.sh NAME HP_CUT HP_PEAK LP_CUT LP_PEAK VR7 VR8 R91 R129
 # then, beside out/ and the fetched sweeps: compare_filters.py, fit_trims.py, fit_peaks.py,
@@ -493,8 +493,8 @@ scripts/calibration/reference-2026-11-06/run_ac2.sh NAME HP_CUT HP_PEAK LP_CUT L
 The sweeps (about 3300 small CSV files) are on the lab share beside the session,
 `/mnt/lab/artifacts/ms20/calibration/session-2026-11-06/circuit-sweeps/`.
 
-The comparisons of 2026-11-07 (omarchy; numpy and scipy are installed there now; `analyze_reference.py`
-reproduces the committed measurements to 1.5e-4 relative, the Mac's and omarchy's arithmetic):
+The comparisons of 2026-11-07 (Linux workstation; numpy and scipy are installed there now; `analyze_reference.py`
+reproduces the committed measurements to 1.5e-4 relative, the Mac's and the Linux workstation's arithmetic):
 
 ```
 S=scripts/calibration/reference-2026-11-06; C=<capture project>; F=docs/calibration/reference-2026-11-06
@@ -513,7 +513,7 @@ python3 $S/compare_eg2_diag.py RUNS $F/eg2.json $F/eg2_diag_vs_circuit.json
 ```
 
 Every run of 2026-11-07 (decks, logs, gzipped CSVs, the job lists) is on the share in
-`circuit-sweeps/2026-11-07-omarchy/`, with the scratch decks for D89 and D91 marked as such.
+`circuit-sweeps/2026-11-07-lab-linux/`, with the scratch decks for D89 and D91 marked as such.
 
 ## The next session
 

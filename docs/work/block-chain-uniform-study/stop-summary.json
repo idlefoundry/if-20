@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "status": "stopped",
   "residual_policy": "D47 is provisional pending the owner: VCO-containing outputs -55 dB, all other D40 targets unchanged.",

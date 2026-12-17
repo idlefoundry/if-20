@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "source_commit": "2c24dfb193aaaabf54747b19dbf7294b78ccee29",
   "nice": 19,
   "io_priority": "systemd IOSchedulingClass=idle",

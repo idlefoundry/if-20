@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "window_seconds": [
     0.13001400000000002,
     0.185014
@@ -11,7 +11,7 @@
         "label": "control-L1",
         "work": "~/.cache/ms20-chain-comparison-630a20b/control-L1",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******",
           "group": "Oscillators",
           "setup": {
@@ -120,7 +120,7 @@
             "label": "l1-control",
             "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17",
             "fixture": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "ngspice": "ngspice-47",
               "group": "Control",
               "setup": {
@@ -306,13 +306,13 @@
                 "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
                 "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "native_sources": [],
-                "machine": "omarchy",
+                "machine": "lab-linux",
                 "ngspice": "ngspice-47"
               },
               "cache_key": "aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17"
             },
             "record": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "case": "l1-control",
               "status": "completed",
               "command": [
@@ -362,7 +362,7 @@
           "reuse_audit": "Retained oscillator decks run 1.570014 s; the old L3 also has mixer_two = 1. None is an identical 0.3 s single-VCO executable deck."
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "control-L1",
           "status": "completed",
           "command": [
@@ -760,7 +760,7 @@
         "label": "whole-L1",
         "work": "~/.cache/ms20-chain-comparison-630a20b/whole-L1",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******",
           "group": "Oscillators",
           "setup": {
@@ -869,7 +869,7 @@
             "label": "whole-L1",
             "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
             "fixture": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "ngspice": "ngspice-47",
               "group": "Output",
               "setup": {
@@ -1056,7 +1056,7 @@
                 "deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
                 "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "native_sources": [],
-                "machine": "omarchy",
+                "machine": "lab-linux",
                 "ngspice": "ngspice-47"
               },
               "cache_key": "be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
@@ -1120,7 +1120,7 @@
               }
             },
             "record": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "case": "whole-L1",
               "status": "completed",
               "command": [
@@ -1169,7 +1169,7 @@
           "reuse_audit": "Retained oscillator decks run 1.570014 s; the old L3 also has mixer_two = 1. None is an identical 0.3 s single-VCO executable deck."
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "whole-L1",
           "status": "completed",
           "command": [
@@ -1567,7 +1567,7 @@
         "label": "control-L3",
         "work": "~/.cache/ms20-chain-comparison-630a20b/control-L3",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******",
           "group": "Oscillators",
           "setup": {
@@ -1676,7 +1676,7 @@
             "label": "l1-control",
             "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17",
             "fixture": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "ngspice": "ngspice-47",
               "group": "Control",
               "setup": {
@@ -1862,13 +1862,13 @@
                 "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
                 "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "native_sources": [],
-                "machine": "omarchy",
+                "machine": "lab-linux",
                 "ngspice": "ngspice-47"
               },
               "cache_key": "aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17"
             },
             "record": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "case": "l1-control",
               "status": "completed",
               "command": [
@@ -1918,7 +1918,7 @@
           "reuse_audit": "Retained oscillator decks run 1.570014 s; the old L3 also has mixer_two = 1. None is an identical 0.3 s single-VCO executable deck."
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "control-L3",
           "status": "completed",
           "command": [
@@ -2351,7 +2351,7 @@
         "label": "whole-L3",
         "work": "~/.cache/ms20-chain-comparison-630a20b/whole-L3",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******",
           "group": "Oscillators",
           "setup": {
@@ -2460,7 +2460,7 @@
             "label": "whole-L1",
             "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
             "fixture": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "ngspice": "ngspice-47",
               "group": "Output",
               "setup": {
@@ -2647,7 +2647,7 @@
                 "deck_sha256": "cbdf450ce71e5c0063e8d33c9048b7741a32f907e113d80d284aef0ea8c5a51b",
                 "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
                 "native_sources": [],
-                "machine": "omarchy",
+                "machine": "lab-linux",
                 "ngspice": "ngspice-47"
               },
               "cache_key": "be3875ca207592e4aaef3c1b92398c9ec25430e844db0d3959febbb06017a5d3",
@@ -2711,7 +2711,7 @@
               }
             },
             "record": {
-              "machine": "omarchy",
+              "machine": "lab-linux",
               "case": "whole-L1",
               "status": "completed",
               "command": [
@@ -2760,7 +2760,7 @@
           "reuse_audit": "Retained oscillator decks run 1.570014 s; the old L3 also has mixer_two = 1. None is an identical 0.3 s single-VCO executable deck."
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "whole-L3",
           "status": "completed",
           "command": [

@@ -1,5 +1,5 @@
 LP 5 PEAK 10 (HP 0, drive 2), LP OUT's first harmonic, model minus ngspice, with EG2's VCA
-control at 5 V and at 0 V (Q3 cut off) in both the model and the ngspice deck. omarchy,
+control at 5 V and at 0 V (Q3 cut off) in both the model and the ngspice deck. Linux workstation,
 2026-11-24 about 12:30, ngspice 47 through the slots; the model at the inherited joined block
 (40179ee's code with the reduce_each fix). A scratch test (tests/scratch_q3off.rs, not
 committed): the harmonics test's case with `v_fixture_vca_envelope eg2_vca 0 {v}` and

@@ -57,7 +57,7 @@ Done (on `main`, merged here 2026-11-08): patch-gates (`docs/work/patch-gates.md
 
 Next, once both report: the remaining blocks' HI models (keyboard and portamento, the VCOs with
 the ring and mixer, the MG, EG1, noise, REV 2's filters), the voice as their sum, the scenarios,
-the paced bench, and a first listening preview on the Tailscale page (the shared-machine rules). Then the
+the paced bench, and a first listening preview on the local-network listening page (the shared-machine rules). Then the
 plug-in (stage 2). Plugin-kit work goes to workers in the plugin-kit project.
 
 ## Workers
@@ -85,7 +85,7 @@ plug-in (stage 2). Plugin-kit work goes to workers in the plugin-kit project.
 
 Delegated tasks from 2026-11-04 each ran in their own worktree (task ids omitted).
 
-omarchy rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
+Linux workstation rebooted at 11:58 on 2026-10-07 (not this project's doing); workers' units do not survive a reboot.
 From 2026-11-04 workers run as delegated tasks, each in its own
 worktree. Earlier workers ran as systemd user services (`systemctl --user status ms20-w-<task>`), `Nice=19` and
 idle I/O, so they outlive the lead's session: the first two, started from the session with
@@ -114,7 +114,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
   supplies the browser user agent required by Farnell; six offline tests pass. Initial
   reading adds qualification anchors but no isolated pins 5/9 junction capacitance.
   No model or simulation changed. See `motorola-source-sheets-report.md`.
-- D64: listening previews always use https://[tailnet-host-redacted]:8443/ .
+- D64: listening previews always use https://[local-host]:8443/ .
   The private page and browser audio were verified from a second machine. Source is in
   `preview/listening/`; `scripts/publish-listening.sh` stages future updates.
 - D62/D63, 2026-11-05: the joined-fixture stop is retained. The earlier completed whole-L1
@@ -246,7 +246,7 @@ The lead's working folder is `.lead/<task>/` in the checkout (not in git): `even
 - After calibration and D38 merge: the study again on the calibrated voice (D35, D37, D38), rungs
   at reltol 1e-4 down to a 0.25 us step, its proposed measures (envelope at the EG nodes,
   harmonics and residual with VCO2's level at 0), the self-oscillating filter case, targets set
-  from the real-time stage's scoring budgets; Windows when omarchy is loaded (its load reached 150
+  from the real-time stage's scoring budgets; Windows when Linux workstation is loaded (its load reached 150
   from other users' work).
 - The sample-and-hold in the voice (its JFET F1 stops the joined solve; it passes alone), for the
   documented patches that use it (D29).

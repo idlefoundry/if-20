@@ -1,6 +1,6 @@
 {
   "kind": "Rejected REV 1 filter candidate; diagnostic listening derivative, not validated HI",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "model_commit": "182fbf4",
   "ngspice": "ngspice-47",
   "panel": {

@@ -5,7 +5,7 @@ jittered whole-L1 comparison. `../block-chain-continuation.md` records that corr
 `../../circuit/block-chain.md` gives the groups, exact cut loads and current limitations.
 Control replay starts at 100/200 kHz; audio starts at 1/2 MHz. Each pair holds
 the other cut fixed, and a target miss refines that cut alone by one octave.
-All evidence here was made on omarchy with ngspice 47 at nice 19 and idle I/O priority,
+All evidence here was made on the Linux workstation with ngspice 47 at nice 19 and idle I/O priority,
 through plugin-kit-spice's shared slots and timing lock. No part, device or trim changes.
 
 Run `ms20-lab block-chain-uniform <phase> <absolute-output-directory>` with the phase

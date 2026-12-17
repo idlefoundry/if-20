@@ -1,7 +1,7 @@
-Verified from Windows, lab-windows, 2026-11-08, through SSH from omarchy.
+Verified from Windows, lab-windows, 2026-11-08, through SSH from the Linux workstation.
 The Mac and laptop were unreachable. No simulation or audio device ran on another machine.
 
-https://[tailnet-host-redacted]:8443/rt-filter-hi.html returned the expected rejected-candidate page.
+https://[local-host]:8443/rt-filter-hi.html returned the expected rejected-candidate page.
 The JSON record and both WAVs were fetched over HTTPS with Windows curl.exe.
 Each WAV's SHA-256 matched the fetched JSON record; each has RIFF PCM format,
 one channel, 48000 Hz, 16 bits, 144000 frames, and exactly 288044 file bytes.
@@ -10,5 +10,5 @@ candidate.wav: 51a9519bb26befaa4579acc2480eba0d69590e4d4908edb70b6f35e069dc093a
 ngspice.wav: 07c3e411b72276ceb8278e50c882e0808d60be4e40f75b8cca35a0d007846bd0
 
 The page and audio were staged with scripts/publish-listening.sh. No Serve or Funnel
-configuration was changed. A local curl check on omarchy failed during the TLS handshake;
+configuration was changed. A local curl check on the Linux workstation failed during the TLS handshake;
 the required independent fetch and audio checks succeeded from Windows.

@@ -1,7 +1,7 @@
 # Sources
 
 The [manifest](sources/manifest.tsv) now pins 32 files, totalling 59,057,008 bytes
-(59.1 MB, below the 500 MB limit), verified on omarchy on 2026-11-07.
+(59.1 MB, below the 500 MB limit), verified on the Linux workstation on 2026-11-07.
 The initial 25 files totalled 43,389,282 bytes. On 2026-10-06 they were copied,
 never moved, from `~/.cache/daw-ms20-sources` to `~/.cache/ms20-sources`, with
 both hashes checked and no download. Later acquisitions were approved separately.

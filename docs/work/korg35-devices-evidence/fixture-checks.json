@@ -1,6 +1,6 @@
 {
   "filters-L3h-c100000-a1000000": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "changed_models": [
       "Q2SC1623",
       "Q2SA812",
@@ -12,7 +12,7 @@
     "all_other_fixture_bytes_identical": true
   },
   "grid-filters-audio-100000-1000000": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "changed_models": [
       "Q2SC1623",
       "Q2SA812",
@@ -24,7 +24,7 @@
     "all_other_fixture_bytes_identical": true
   },
   "grid-filters-audio-100000-2000000": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "changed_models": [
       "Q2SC1623",
       "Q2SA812",
@@ -36,7 +36,7 @@
     "all_other_fixture_bytes_identical": true
   },
   "filters-L3q-c100000-a1000000": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "changed_models": [
       "Q2SC1623",
       "Q2SA812",

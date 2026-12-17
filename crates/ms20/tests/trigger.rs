@@ -16,7 +16,7 @@ use std::fmt::Write;
 const RATE: f64 = 48_000.0;
 const EVENTS: [(f64, bool); 4] = [(1e-3, true), (20e-3, false), (31e-3, true), (45e-3, false)];
 const STOP: f64 = 60e-3;
-/// Ceilings a little above the first figures (2026-11-09, omarchy).
+/// Ceilings a little above the first figures (2026-11-09, Linux workstation).
 const EDGE_US: f64 = 7.0;
 const LEVEL_MV: f64 = 1.0;
 
@@ -49,7 +49,7 @@ fn check(cal: Calibration, edge_us: f64, level_mv: f64) {
     let panel = Panel::default();
     let (parts, ladders) = keyboard_deck::sequence_parts(&panel, &cal, &[12]).expect("parts");
     let mut deck = String::from(
-        "MS-20 keyboard trigger; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
+        "MS-20 keyboard trigger; Linux workstation\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
     );
     deck.push_str(&ms20_lab::models::library());
     for (rail, volts) in circuit::RAILS {

@@ -1,6 +1,6 @@
 # Lead review of D74 qualification
 
-Reviewed f5c4918 on omarchy, 2026-11-05. The five retained check logs and seven
+Reviewed f5c4918 on the Linux workstation, 2026-11-05. The five retained check logs and seven
 reviewed-input hashes match. The eleven Python tests pass again, rehashing the
 sources, tool, decks and native outputs and recalculating both failed matrices.
 No new simulator invocation occurred. The unchanged default library excludes both

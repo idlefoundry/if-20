@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "parent_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
   "source_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
   "archive": "~/.cache/ms20-sources/ngspice-source/ngspice-47.tar.gz",

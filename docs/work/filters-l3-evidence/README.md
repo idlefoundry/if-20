@@ -1,4 +1,4 @@
-D53's bounded study runs on omarchy with ngspice 47, nice 19 and idle I/O priority.
+D53's bounded study runs on the Linux workstation with ngspice 47, nice 19 and idle I/O priority.
 Every simulator launch goes through scripts/ngspice.sh, which owns the four shared
 slots and the shared timing lock. There is no CPU cap, fixed pause or time chunking.
 The build target is ~/.cache/ms20-target-filters-l3, with four Cargo jobs.

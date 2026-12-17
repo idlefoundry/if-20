@@ -1,4 +1,4 @@
-# Windows ngspice 47 references settled from 1 s; model at the commit that adds this file (omarchy): the follower tracked with a predictor, each sample's curvature as two kinks a sign keeping its first three moments.
+# Windows ngspice 47 references settled from 1 s; model at the commit that adds this file (Linux workstation): the follower tracked with a predictor, each sample's curvature as two kinks a sign keeping its first three moments.
 vco1-8-c1 saw: harmonics 1-20 within 0.0016 dB (of 20 above -60 dB); fundamental ngspice 1.71006 V model 1.71027 V
 vco1-8-c1 triangle: harmonics 1-20 within 0.0489 dB (of 20 above -60 dB); fundamental ngspice 0.89720 V model 0.89735 V
 vco1-8-c1 pulse: harmonics 1-20 within 0.1131 dB (of 20 above -60 dB); fundamental ngspice 1.13297 V model 1.13299 V; duty ngspice 0.51236 model 0.51166

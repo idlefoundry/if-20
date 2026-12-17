@@ -33,7 +33,7 @@ Do not prove the new grids against their halves here; that follows if the cure h
 ## Branch and machine
 
 Work in your own checkout on a new branch: `git switch -c w/dyadic-grid w/filter-time`. Use your
-own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-dyadic-grid`). Run on **omarchy**, through the
+own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-dyadic-grid`). Run on **Linux workstation**, through the
 kit's slots, where the collapses were made (D50). Check `nice` first; run builds and simulations
 so they sit at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another worker
 (calibration) simulates at the same time: share the slots.

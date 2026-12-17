@@ -1,6 +1,6 @@
 # Required debug checks on the final harness
 
-All commands ran on omarchy at nice 19 under `ionice -c3`, with
+All commands ran on the Linux workstation at nice 19 under `ionice -c3`, with
 `CARGO_TARGET_DIR="$PWD/target/convergence-2"` and `CARGO_BUILD_JOBS=4`.
 The checked source is commit `4383121`; later commits change only evidence and prose.
 

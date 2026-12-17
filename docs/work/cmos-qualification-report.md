@@ -1,7 +1,7 @@
 # CMOS qualification at parent 3a369f3
 
 Stopped after one evidence-derived candidate failed source qualification.
-Six baseline and six candidate device invocations completed on omarchy, stock
+Six baseline and six candidate device invocations completed on the Linux workstation, stock
 ngspice 47, nice 19, idle I/O, four shared slots and the shared timing lock.
 The dedicated target/cache are the two paths specified in the brief.
 No second candidate, joined fixture, full note or audio export ran.

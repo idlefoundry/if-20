@@ -51,7 +51,7 @@ Do not claim that passing local voltage projections validates the full chain.
 
 Use the checkout supplied to you, on its own branch, with
 CARGO_TARGET_DIR=~/.cache/ms20-target-chain-comparison. Do not create a second
-checkout. omarchy only; check nice and run heavy work at nice 19 under ionice -c3,
+checkout. Linux workstation only; check nice and run heavy work at nice 19 under ionice -c3,
 CARGO_BUILD_JOBS=4. ngspice only through plugin-kit-spice or scripts/ngspice.sh,
 under the machine-wide slots and shared timing lock. No fixed pauses or time chunks.
 The prior cache is read-only at

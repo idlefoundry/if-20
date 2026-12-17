@@ -1,6 +1,6 @@
 # Comparator report
 
-Made on omarchy with ngspice 47 on 2026-10-07, on w/esp-comparator.
+Made on the Linux workstation with ngspice 47 on 2026-10-07, on w/esp-comparator.
 The uPC339 state is in Norton form, retaining its capacitor and full-strength equation.
 All 25 device tests pass; 159 printed measurements differed only by one rounding unit of saturation.
 The 1 us state mutation fails the unchanged response bounds at 3.162837 us; restoring 0.43 us passes.

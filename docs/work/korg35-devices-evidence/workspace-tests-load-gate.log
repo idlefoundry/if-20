@@ -80,7 +80,7 @@ failures:
 ---- native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes stdout ----
 
 thread 'native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes' (1989073) panicked at crates/ms20-lab/tests/block_chain.rs:358:25:
-omarchy load must be below 24; /tmp/.tmpFWQ2ni
+host load must be below 24; /tmp/.tmpFWQ2ni
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 

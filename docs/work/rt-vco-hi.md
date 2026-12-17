@@ -34,15 +34,15 @@ scales and MASTER TUNE.** Its slice is **0.6 us a 48 kHz sample** for all of it 
    recorded: one note and both VCOs at the default panel, the highest pitch at 4 feet, fast
    portamento, the narrowest PW; the worst block under 34 % of the period.
 4. Tables in `docs/realtime/cost.md` and `fidelity.md`; a listening comparison with ngspice on the
-   Tailscale page (the shared-machine rules), labelled with its measured distances, verified from another
-   tailnet machine.
+   local-network listening page (the shared-machine rules), labelled with its measured distances, verified from another
+   local-network machine.
 
 If the slice cannot be met faithfully, stop and say by how much and what would change it.
 
 ## Branch and machine
 
 Your own checkout: `git fetch origin && git switch -c w/rt-vco-hi origin/w/realtime`. Your own
-`CARGO_TARGET_DIR` (`~/.cache/ms20-target-rt-vco-hi`). omarchy, at nice 19 under `ionice -c3`,
+`CARGO_TARGET_DIR` (`~/.cache/ms20-target-rt-vco-hi`). Linux workstation, at nice 19 under `ionice -c3`,
 `CARGO_BUILD_JOBS=4`; ngspice only through the lab's runner; `TMPDIR` on your own scratch if `/tmp`
 is short. Another worker (the filters' HI mode) works beside you.
 

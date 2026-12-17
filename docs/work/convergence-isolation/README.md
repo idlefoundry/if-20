@@ -17,7 +17,7 @@ The retained base and wheel traces were reanalysed, without another simulation.
 
 Every run requested `tran 2u 50u 0 2u`, Gear order 2, default tolerances,
 25 degrees Celsius, the unchanged default patch and D23 key source. Each ran
-on omarchy through plugin-kit-spice's slots and shared timing lock, at nice 19
+on the Linux workstation through plugin-kit-spice's slots and shared timing lock, at nice 19
 under `ionice -c3`, with `ulimit -t 30`. Only the chosen section membership,
 the original absent-white fixture when noise is absent, and `.save all` differ
 from the production voice. No drawn normal was added. Each directory retains

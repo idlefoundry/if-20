@@ -37,7 +37,7 @@ If it cannot be met faithfully, stop and report the figures; EG2's events then g
 
 Your own checkout, on a new branch from the third round: `git fetch origin && git switch -c
 w/rt-eg2-hi-2 origin/w/rt-eg2-hi`. Your own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-rt-eg2-hi-2`).
-omarchy, at nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's
+Linux workstation, at nice 19 under `ionice -c3`, `CARGO_BUILD_JOBS=4`; ngspice only through the lab's
 runner. Another worker (the filters) works beside you.
 
 ## Don't touch

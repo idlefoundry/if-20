@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "phase": "local-control",
   "status": "gap",
@@ -9,7 +9,7 @@
         "identity": {
           "netlist_sha256": "e08c04468680e0cf4a969570f8b43f65edb7ba33a4e7adc9646045dec6252a41",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -277,7 +277,7 @@
         "identity": {
           "netlist_sha256": "e05785dcc6d1a7f689264c7c099b75efda5f0c3bc8dab404f82cc69940e396dd",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {

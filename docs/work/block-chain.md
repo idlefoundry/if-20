@@ -57,7 +57,7 @@ push, no merge, no download.
 
 ## Machines
 
-omarchy when its load is below 24, otherwise the Windows machine through the kit's native slots;
+Linux workstation when its load is below 24, otherwise the Windows machine through the kit's native slots;
 all of one comparison on one machine, recorded.
 
 ## Done when

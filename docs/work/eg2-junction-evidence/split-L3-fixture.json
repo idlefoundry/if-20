@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "group": "Oscillators",
   "joined": false,
@@ -119,7 +119,7 @@
     {
       "label": "control-L3",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "control-L3",
         "status": "completed",
         "executable_deck_sha256": "529ec0b17ca4230e7c52453e1933a7bf242cd9c8ecf47d35ec76cf973a6aad2c",
@@ -128,7 +128,7 @@
         "note": "written by the EG2 junction task (D99) after scripts/ngspice.sh -b circuit.cir"
       },
       "fixture": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "group": "Control",
         "joined": false,

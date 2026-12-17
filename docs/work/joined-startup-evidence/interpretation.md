@@ -7,7 +7,7 @@ the iteration, accepted/rejected-point and circuit-equation counters. The only
 deck addition is the exact save line specified in protocol.md. The raw contains
 431 finite columns; it remains an incomplete failure, despite process status 0.
 The immutable allowance is ~/.cache/ms20-joined-startup/one-diagnostic/allowance.json.
-The diagnostic used omarchy, ngspice 47, SPARSE 1.3 as reported by the log,
+The diagnostic used the Linux workstation, ngspice 47, SPARSE 1.3 as reported by the log,
 nice 19, idle I/O, scripts/ngspice.sh and the shared slots/timing lock. Its child
 CPU was 0.995314 s, wall time 1.006337 s, analysis counter 0.975675 s.
 

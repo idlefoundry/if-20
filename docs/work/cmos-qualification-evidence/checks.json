@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "target": "~/.cache/ms20-target-cmos-qualification",
   "priority": "nice 19, ionice -c3, CARGO_BUILD_JOBS=4",
   "checks": [

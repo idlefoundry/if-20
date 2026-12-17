@@ -35,7 +35,7 @@ release time after key-off. Its simulation duration is
 A startup that cannot fit this bound is reported as a finding before export;
 the required settling is not shortened. The CPU estimate for every row is
 `r T_i`, where r is the study's eventual measured CPU seconds per simulated
-second. `timing.md` currently gives r about 320 on omarchy. Each row's maximum
+second. `timing.md` currently gives r about 320 on the Linux workstation. Each row's maximum
 allowance is therefore `4 r`, currently 1280 CPU seconds. A provisional
 p_i of 0.070 s with a full 1 s tail gives `1.570 r`, currently 502.4 CPU seconds
 or 8.37 CPU minutes per row. That is a sizing example, not a promise about

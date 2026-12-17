@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy, AMD Ryzen 7 7800X3D",
+  "machine": "Linux workstation, AMD Ryzen 7 7800X3D",
   "cpu_limit_seconds": 120,
   "results": [
     {

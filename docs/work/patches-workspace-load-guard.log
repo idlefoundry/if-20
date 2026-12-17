@@ -190,7 +190,7 @@ failures:
 ---- every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start stdout ----
 
 thread 'every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start' (334122) panicked at crates/ms20-lab/tests/patches.rs:320:37:
-horn: patch gate requires omarchy load below 24
+horn: patch gate requires host load below 24
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 

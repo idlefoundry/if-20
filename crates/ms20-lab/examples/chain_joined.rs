@@ -25,8 +25,8 @@ fn read(path: &Path) -> Result<Value, String> {
 }
 fn tool() -> Result<Ngspice, String> {
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
-    if ng.version != plugin_kit_spice::REFERENCE || power::machine() != "omarchy" {
-        return Err("requires omarchy and ngspice 47".into());
+    if ng.version != plugin_kit_spice::REFERENCE || std::env::consts::OS != "linux" {
+        return Err("requires Linux workstation and ngspice 47".into());
     }
     Ok(ng)
 }
@@ -172,7 +172,7 @@ fn artifact(root: &Path, label: &str) -> Result<chain::Run, String> {
     let f = read(&root.join(format!("{label}-fixture.json")))?;
     let record = read(&root.join(format!("{label}.json")))?;
     if record["status"] != "completed"
-        || record["machine"] != "omarchy"
+        || record["machine"] != "lab-linux"
         || f["setup"] != json!(setup())
         || f["solver"] != json!(chain::RUNGS[1].options)
         || f["duration_seconds"] != DURATION

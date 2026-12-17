@@ -25,7 +25,7 @@ physical one. Recorded on merge as decision D45 and assumption A29.
 2. **The study again**, exactly as the second study's brief defines it (its four cases, its
    rungs from L0 to L3e and L5, D40's targets, the choice against L3e proved at half its step,
    the preview), with this one change. A collapse is a result (D33). Cost and rejected fraction
-   for every run; all of a case's rungs on one machine (omarchy when its load is below 24,
+   for every run; all of a case's rungs on one machine (Linux workstation when its load is below 24,
    otherwise the Windows machine through the kit's native slots).
 3. **If a setting qualifies:** its proof at half the step, the preview setting with its speed-up,
    `REFERENCE_OPTIONS` and `PREVIEW_OPTIONS` set in the lab, `convergence.md` with this study as

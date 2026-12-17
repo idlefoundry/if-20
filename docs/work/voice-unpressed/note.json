@@ -7,8 +7,8 @@
       "ngspice": "ngspice-47",
       "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
       "machine": {
-        "hostname": "omarchy",
-        "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+        "hostname": "lab-linux",
+        "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
         "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor"
       },
       "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",
@@ -227,8 +227,8 @@
       "ngspice": "ngspice-47",
       "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
       "machine": {
-        "hostname": "omarchy",
-        "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+        "hostname": "lab-linux",
+        "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
         "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor"
       },
       "settings_source": "git show 2c66ae6:crates/ms20-lab/src/blocks/voice.rs; Controls::default and Trims::default, with key timing measured here",

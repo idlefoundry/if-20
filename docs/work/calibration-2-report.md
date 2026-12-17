@@ -6,7 +6,7 @@ Commit d98b223 adds pitch-chain calibration using the existing block runner.
 Control uses L1, oscillators L3, and control replay is 100 kHz.
 Every note checks both groups, including keyboard-voltage notes.
 The ten-cycle 0.1 percent start guard and adjustment tolerances are unchanged.
-All files were made on omarchy with ngspice 47 through the kit's shared slots.
+All files were made on the Linux workstation with ngspice 47 through the kit's shared slots.
 Builds and simulations used nice 19, idle I/O, four Cargo jobs and their own target.
 
 At midpoints, VCO1 C-1 is 142.417975 Hz and C-4 is 1135.175434 Hz.
@@ -26,7 +26,7 @@ Its driver and simulator were stopped by exact PIDs after separate command-line 
 The incomplete cache has terminated.json, with no numerical or passing result claimed.
 
 The required debug workspace run on d98b223 ends with 114 passed, 2 failed and 1 ignored.
-Both patch tests fail with "patch gate requires omarchy load below 24".
+Both patch tests fail with "patch gate requires host load below 24".
 They are cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool
 and every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start.
 I treated changing that separate patch workflow as outside this pitch brief and stopped.
@@ -102,8 +102,8 @@ The lead released the timing lock after the SY-1 grid finished at 21:34:55; the 
 The adopted-Factory ignored test resumes once from the retained caches; the lead now also excludes the stale retained-deck test from the workspace run.
 The adopted-build native readings pass all four stored VCO1 Cs; VCO2 and the complete ignored-test result remain pending at this checkpoint.
 The adopted Factory meets all eight native pitch targets and three halvings, with largest pitch error +1.816873 cents; the same ignored test continues through stored scale checks.
-The single adopted-Factory ignored test passes: 1 passed, 12 filtered out, exit 0, in 12635.21 seconds on omarchy.
-Its output is: Factory adjustment re-derivation passed on omarchy: Trims { keyboard_ratio: 0.5, keyboard_null: 0.482733340726496, one_pitch: 0.16177672336273563, one_null: 0.03423242149996813, two_pitch: 0.045931389071339764, two_null: 0.0853540621061285, high_pass_cutoff: 0.5, low_pass_cutoff: 0.5, eg1_null: 0.5, sample_hold_null: 0.5, modulation_vca: 0.5, noise: 0.5, esp_null: 0.5, esp_frequency: 0.5 }.
+The single adopted-Factory ignored test passes: 1 passed, 12 filtered out, exit 0, in 12635.21 seconds on the Linux workstation.
+Its output is: Factory adjustment re-derivation passed on the Linux workstation: Trims { keyboard_ratio: 0.5, keyboard_null: 0.482733340726496, one_pitch: 0.16177672336273563, one_null: 0.03423242149996813, two_pitch: 0.045931389071339764, two_null: 0.0853540621061285, high_pass_cutoff: 0.5, low_pass_cutoff: 0.5, eg1_null: 0.5, sample_hold_null: 0.5, modulation_vca: 0.5, noise: 0.5, esp_null: 0.5, esp_frequency: 0.5 }.
 All 32 stored scale readings are steady: 31 inside 10 cents; the lowest 32-foot C is +10.460658 cents; 7-4 remains not run.
 The final debug workspace check passes 164 tests, with 1 ignored, 3 filtered out and exit 0; every later test binary and both doc-test binaries run.
 cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool and every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start are not run because of the load guard, as directed.

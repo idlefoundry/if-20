@@ -119,7 +119,7 @@ execution-limit failure can receive a new execution identity with inherited
 limits and identical physics; its terminated attempt remains retained. Complete
 older caches are revalidated and reused. Dense cache files are ignored by Git.
 
-All continuation runs use omarchy, ngspice 47, nice 19 and idle I/O priority
+All continuation runs use the Linux workstation, ngspice 47, nice 19 and idle I/O priority
 through plugin-kit-spice's four slots and shared timing lock. Continuous studies
 now inherit the caller's unlimited CPU time and run as long as needed, as the shared-machine rules
 requires. The initial 3600-second cap was the worker's mistake: it terminated the
@@ -292,7 +292,7 @@ input caches remain in ignored local caches. The
 [worker report](../work/filters-l3-report.md) records checks, commits and the
 lead-requested timing-lock pause. That worker's final audio run finished normally;
 only no-lock measurement and reporting followed it. The new chain-note brief
-authorises the continuation below on omarchy through the shared slots.
+authorises the continuation below on the Linux workstation through the shared slots.
 
 This continuation uses `cargo run -p ms20-lab --example filters_l3` and the
 evidence directory's `study.py`; the generic `block-chain-uniform` command

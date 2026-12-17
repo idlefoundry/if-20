@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "window_seconds": [
     0.13001400000000002,
     0.185014
@@ -7,7 +7,7 @@
   "cases": {
     "joined-L3": {
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "joined-L3",
         "status": "collapsed",
         "command": [

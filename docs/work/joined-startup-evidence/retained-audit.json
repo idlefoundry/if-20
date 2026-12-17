@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "new_transients": 0,
   "joined": {
     "path": "~/.cache/ms20-chain-joined/native/joined-L3",
@@ -9,7 +9,7 @@
       "plot0.raw": "1e7fd1c9e7bd337c20b1d4461076de21b02da6746f3f0ba2a502e628b6eb118d"
     },
     "record": {
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "case": "joined-L3",
       "status": "collapsed",
       "command": [
@@ -1622,7 +1622,7 @@
     "identity": {
       "netlist_sha256": "e05785dcc6d1a7f689264c7c099b75efda5f0c3bc8dab404f82cc69940e396dd",
       "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "duration_seconds": 0.3,
       "solver": {

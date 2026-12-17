@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "base_commit": "48ac382",
   "implementation_commit": "d98b223",
@@ -57,7 +57,7 @@
       "identity": {
         "netlist_sha256": "164151fa486a74e2f8dde7743dd4524f602dd82f7488bd4a9645c65d14b9ab2b",
         "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.20294353859782857,
         "solver": {
@@ -234,7 +234,7 @@
       "identity": {
         "netlist_sha256": "cfa204daaf849717fc7c559a1d11c59597a3b36cc7dc7cde952bc57627b1d3f3",
         "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.38992343744205726,
         "solver": {
@@ -411,7 +411,7 @@
       "identity": {
         "netlist_sha256": "be9f1fa67ca9a2ca5c62a95c8848e58948ef9d5b399e4c5349ec40406c47ef32",
         "input_sha256": "038afbfc0002be0fef664d1b18f99cde845dc38911344826ecfe7b083f5e6c41",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.38992343744205726,
         "solver": {
@@ -548,7 +548,7 @@
       "identity": {
         "netlist_sha256": "b67e02886e17e783edc63a4d7febb2769d64a49081fea03cea6bdeb5e30758a7",
         "input_sha256": "81f4f9236959eac60c4ab9dd9cd8cc0f319c90be9f1bfbfd3657cf5266cf950d",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.20294353859782857,
         "solver": {
@@ -685,7 +685,7 @@
       "identity": {
         "netlist_sha256": "8575cdc1bfbc635c0092c911efbdc7e735ec3e31d6c954bc3e2e4e90b6dcb3f5",
         "input_sha256": "81f4f9236959eac60c4ab9dd9cd8cc0f319c90be9f1bfbfd3657cf5266cf950d",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.20294353859782857,
         "solver": {
@@ -822,7 +822,7 @@
     "identity": {
       "netlist_sha256": "7faf586d08c85566b4ea1a4fe7a2fe43992b67068e600809a44a0601c80d3582",
       "input_sha256": "038afbfc0002be0fef664d1b18f99cde845dc38911344826ecfe7b083f5e6c41",
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "duration_seconds": 0.38992343744205726,
       "solver": {
@@ -1012,7 +1012,7 @@
     }
   },
   "endpoint_finding": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "original_failed_cache": "target/calibration-2/cache/4f70655295b06be61a5f8b34521c3ef20240fcc480929838c9b10e556a29880e",
     "requested_seconds": 0.38992343744205726,
     "partial_trace_end_seconds": 0.38992343744205726,
@@ -1027,7 +1027,7 @@
     "identity": {
       "netlist_sha256": "13fabe8ae597c2441885ee9528e5499513c271e1f628d57364446b194514667a",
       "input_sha256": "8abc870ceef642738044c7c15fe9f894fd8072621fbf4d5c550fb5fecbbd8a04",
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "duration_seconds": 0.3899234374421,
       "solver": {
@@ -1120,7 +1120,7 @@
     },
     "status": "terminated",
     "cpu_limit_seconds": 0,
-    "reason": "Stopped under the worker brief: the required workspace suite failed in two out-of-scope patch tests because their runner requires omarchy load below 24. No patch runner change is authorised by the pitch task.",
+    "reason": "Stopped under the worker brief: the required workspace suite failed in two out-of-scope patch tests because their runner requires host load below 24. No patch runner change is authorised by the pitch task.",
     "terminated_at_utc": "2026-11-04T17:23:06.531788+00:00",
     "native_endpoint_validation": "not completed"
   },
@@ -1151,7 +1151,7 @@
         "cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool",
         "every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start"
       ],
-      "diagnostic": "patch gate requires omarchy load below 24",
+      "diagnostic": "patch gate requires host load below 24",
       "later_test_binaries": "not run because cargo stopped at patches.rs",
       "log": "target/calibration-2-workspace-tests.log"
     },

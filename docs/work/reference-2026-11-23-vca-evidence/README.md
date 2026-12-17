@@ -1,6 +1,6 @@
 # Evidence for `reference-2026-11-23-vca-report.md`
 
-Every file was made on omarchy on 2026-11-24 (ngspice 47 through plugin-kit-spice's slots; timing under the
+Every file was made on the Linux workstation on 2026-11-24 (ngspice 47 through plugin-kit-spice's slots; timing under the
 exclusive timing lock).
 
 | File | What |

@@ -1,4 +1,4 @@
-Date: 2026-11-08. Machine: omarchy. Baseline: c3cd57b. Branch: w/patch-gates.
+Date: 2026-11-08. Machine: lab-linux. Baseline: c3cd57b. Branch: w/patch-gates.
 Command: REQUIRE_NGSPICE=1 cargo test -p ms20-lab --test patches
 Scheduling: nice 19, ionice -c3. CARGO_BUILD_JOBS=4 for Cargo commands.
 CARGO_TARGET_DIR=~/.cache/ms20-target-patch-gates; CARGO_NET_OFFLINE=true.

@@ -37,8 +37,8 @@ fn main() -> Result<(), String> {
     let root = Path::new(source);
     let out = Path::new(out);
     let ng = Ngspice::find().map_err(|e| e.to_string())?;
-    if ng.version != plugin_kit_spice::REFERENCE || power::machine() != "omarchy" {
-        return Err("diagnostic source requires omarchy and ngspice 47".into());
+    if ng.version != plugin_kit_spice::REFERENCE || std::env::consts::OS != "linux" {
+        return Err("diagnostic source requires Linux workstation and ngspice 47".into());
     }
     let fixture = read(&root.join("whole-L1-fixture.json"))?;
     let record = read(&root.join("whole-L1.json"))?;

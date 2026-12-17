@@ -1,6 +1,6 @@
 # Task: the high-pass PEAK reading and refit on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from dca3a0b. Read `docs/work/reference-2026-11-23-build-report.md` first, all three parts, especially
 the "Owner's answers" part's finding about the high-pass reading (question 1). The lead merges; you never push or
 merge.

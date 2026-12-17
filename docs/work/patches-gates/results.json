@@ -277,7 +277,7 @@
       }
     },
     "deck_sha256": "e3adf0d676f44c7df318031c6a83e85ecbeb0d3429c719991fc7b99bc7096130",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -685,7 +685,7 @@
       }
     },
     "deck_sha256": "119a8e2430121c8b14d21926456a5aece12a179afe43ef8242c597ae4a9714f6",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -1093,7 +1093,7 @@
       }
     },
     "deck_sha256": "6427b4df7029e9411fb9ecc3724ff7c8ff44ed911366fee671a6b9e6ba6ed025",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -1492,7 +1492,7 @@
       }
     },
     "deck_sha256": "315f4233297c79b6b98533d0c36e5edc75934ad20a32d45f375cc96e479cc01c",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -1900,7 +1900,7 @@
       }
     },
     "deck_sha256": "f90cc4a653fd90a28a4d6647c3d049866eac3587e605e2a74a1914a548ef43c8",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -2307,7 +2307,7 @@
       }
     },
     "deck_sha256": "e5b898afc2faa6af49c80156c398bb9c159c4af839a7de3a2db31e4426ec3ddc",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -2721,7 +2721,7 @@
       }
     },
     "deck_sha256": "4065862785504b5273a306c8b625443489c47d59bc396335304ad8e605c79742",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -3127,7 +3127,7 @@
       }
     },
     "deck_sha256": "cdd86a9363851b02205b67c0aac12f36c66cd6f7ae88534337a9110b1e71649a",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -3531,7 +3531,7 @@
       }
     },
     "deck_sha256": "ffb8a0eede5efbf8b432093f6d9fbec6f58665ce50fff62d7fb989549d0c8407",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -3931,7 +3931,7 @@
       }
     },
     "deck_sha256": "a1b4e279864ce0829a214e1c3738ec3ae24fe2c30a46efb42d25207b2636f878",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -4348,7 +4348,7 @@
       }
     },
     "deck_sha256": "a735253404ed189e6fa107c4619d40a76b00739de12f171dc859afb4093175ef",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -4802,7 +4802,7 @@
       }
     },
     "deck_sha256": "e0bfe8ffeabadd611f23ea62d89e49bff4fdc04cbb9d9985c9749f2dba38081c",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -5260,7 +5260,7 @@
       }
     },
     "deck_sha256": "17a9385c640750ef18d4ca350d0c50bc4175112ed6930902a5ae78a2866d4e17",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,
@@ -5707,7 +5707,7 @@
       }
     },
     "deck_sha256": "e2f837212238b6d136873828976e3b251f41b1aad44ad024710e4593b4cc29c2",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
     "duration_seconds": 0.025,

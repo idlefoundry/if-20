@@ -6,7 +6,7 @@ It finds the threshold's crossing within the sample and resets at once to the en
 The map (`CoreMap`, 34 entries from 0.1 to 400 uA) comes from `ms20::hi::vco_prep`, an offline variable-step Gear 2 solve of exactly the network `vco_reset::parts` reads, run to its steady cycle at each current.
 It takes about 1.0 s a section on eight threads, once a process; nothing of it runs while playing.
 
-**Against ngspice on omarchy**, at the currents of C-1 to C-4 at every scale (VCO 1 32.7 to 2093 Hz, VCO 2 65.4 to 4186 Hz):
+**Against ngspice on the Linux workstation**, at the currents of C-1 to C-4 at every scale (VCO 1 32.7 to 2093 Hz, VCO 2 65.4 to 4186 Hz):
 - Pitch: within 0.0077 cent for VCO 1 and 0.0068 cent for VCO 2, by the resets and by the output (the brief: 0.1 cent).
 - The reset: threshold within 0.029 mV, top within 0.0094 mV, 10 to 90 % rise within 0.22 ns.
 - Harmonics 1 to 20 below 20 kHz: within 0.0157 dB (VCO 1) and 0.0036 dB (VCO 2); the largest alias below 20 kHz at 3954 Hz is -133.1 dB (the CA-72: -70 dB).
@@ -15,8 +15,8 @@ Each figure has a test and a ceiling a little above it (`crates/ms20/tests/vco_c
 **Causes found on the way, each by one experiment with a mechanism.**
 - ngspice gives every BJT a GMIN from its substrate to the internal collector (NPN) or base (PNP); plugin-kit's `BjtP` has none.
   On the reset's floating nodes those picoamperes place the threshold: without them, 2.7 cents at 2 uA. The offline network adds them.
-- The reference itself was not converged: with ngspice's default CHGTOL its period followed the longest step by 0.02 to 0.05 cent and differed between omarchy's and the Windows machine's builds.
-  With CHGTOL 1e-18 and TRTOL 1 it converges (within 0.010 cent on omarchy); the tests use these, with omarchy's figures only.
+- The reference itself was not converged: with ngspice's default CHGTOL its period followed the longest step by 0.02 to 0.05 cent and differed between the Linux workstation's and the Windows machine's builds.
+  With CHGTOL 1e-18 and TRTOL 1 it converges (within 0.010 cent on the Linux workstation); the tests use these, with the Linux workstation's figures only.
 - Two slips of my own, caught by measurement: the step's residual interpolated across its jump (-59 dB spurs), and a 32-tap step that fell 1 dB at 20 kHz.
 
 **Stopped (stop rule): the core with its buffer and cascode**, the current drawn at the cascode's source where the converter connects.
@@ -28,8 +28,8 @@ The untried next step: start that network from the reset's steady state and the 
 One core costs 0.006 to 0.060 us a sample at a load of 4.3 (a tenth of D114's 0.6 us at most), its worst block's CPU time at most 38 us of 5333.
 The locked run (`scripts/realtime/bench_vco_core.sh`) was still queued when I stopped it at the owner's pause; the whole path's cost is unmeasured.
 
-**Listening**: https://[tailnet-host-redacted]:8443/rt-vco-hi-2.html has the ramp node at C-1 and C-4 at 8' and C-4 at 4', model beside ngspice, both made on omarchy.
-I checked it from the Mac over the tailnet (every file 200, hashes equal) with the name pinned to [tailnet-ip-redacted].
+**Listening**: https://[local-host]:8443/rt-vco-hi-2.html has the ramp node at C-1 and C-4 at 8' and C-4 at 4', model beside ngspice, both made on the Linux workstation.
+I checked it from the Mac over the local network (every file 200, hashes equal) with the name pinned to [local-ip].
 The name itself resolves to the Funnel relay of the host's other app on port 443, where 8443 does not answer: the lead may want to look at that.
 
 **Checks**: fmt and workspace clippy with `-D warnings` pass; the vco_core tests pass with ngspice required (release).
@@ -55,7 +55,7 @@ Not done: the trigger, the hold after release, the waveshapers and PW. ngspice n
 
 **Cost, preliminary and outside the lock again**: the whole path (`pitch_cost`) costs 0.055 us a sample on a held C-3, 0.099 at the top C at 4' and 0.233 on a legato line with portamento (the CV moving every sample), its worst block's CPU time 70 us of 5333, within D114's 0.6 us. Neither locked bench ran: the core's waited its full 14,000 s, the path's 3.7 hours.
 
-**Listening**: the same page now also has the pitch path from its CV beside ngspice's whole sections at steady state (+0.015 and +0.032 cent), verified from the Mac over the tailnet as before.
+**Listening**: the same page now also has the pitch path from its CV beside ngspice's whole sections at steady state (+0.015 and +0.032 cent), verified from the Mac over the local network as before.
 **Checks**: fmt and workspace clippy with `-D warnings` pass on the final tree; the new and changed tests (43 in seven binaries) pass in release with ngspice required.
 The debug workspace run (of 4c3c2a6) had passed 73 tests in 19 binaries, none failed, when I stopped it with the rest; the current tree's full debug run has not been made.
 **Why stopped**: from 04:40 other projects held most of the ngspice slots and the timing lock (the SY-1's reference runs, then from about 07:25 the TR-808's audition renders, two at once by 09:30, their workers bound to slot numbers with blocking locks), and plugin-kit's polling runner got no slot after about 07:30. The 13 section runs, the workspace run and both benches are stopped by exact PID; rerun with `REQUIRE_NGSPICE=1 cargo test --workspace --no-fail-fast` and the two bench scripts when the slots free. The lead may want to look at how those renders share the slots.
@@ -115,9 +115,9 @@ I recommend the first, as its own task. Until then the real-time path keeps its 
 | The trigger in real time (`hi::trigger`) against the device-level keyboard | edges 3.5 to 5.5 us late (0.065 % of 8.48 ms), level within 23 uV | bd01678 |
 | VCO 2 at the loaded boundary (C12, R61, IC6.a's bias) against the whole sections | within 0.0106 cent at all 16 cases (was +0.031 to +0.038) | 8e3db31, c9533e1 |
 | The decomposition corrected | load +0.036 cent (ngspice and model within 0.0008), converter in circuit -0.004; the old split came from a deck with a floating node | c9533e1 |
-| The legato line, device level against ngspice (omarchy) | hold releases within 0.5 to 5 us after C18's memory of the start decays, trigger edges within 0.24 us, CV within 0.06 mV by the end | c9533e1 |
+| The legato line, device level against ngspice (Linux workstation) | hold releases within 0.5 to 5 us after C18's memory of the start decays, trigger edges within 0.24 us, CV within 0.06 mV by the end | c9533e1 |
 | The hold after release (`PitchPath::release`) | freezes IC5's output; the release race at portamento 0 (up to 1.8 mV) left out | 04e2893 |
-| Listening: the legato line, VCO 2's path at its loaded boundary (-0.005 cent) | published, verified from the Windows machine over the tailnet (every file 200, hashes equal) | c1a5238 |
+| Listening: the legato line, VCO 2's path at its loaded boundary (-0.005 cent) | published, verified from the Windows machine over the local network (every file 200, hashes equal) | c1a5238 |
 | All 32 whole-section pitch cases | VCO 1 (core) +0.012 to +0.029 cent; VCO 2 (loaded) -0.0059 to +0.0106; 13 of them by hand on Windows | 46ce47c and this commit |
 
 **Is the real-time path's portamento within the brief? No.** Only the offline device level is (times within 0.010 %).
@@ -128,7 +128,7 @@ It costs 1.03 us a sample with J23 held and 1.09 to 1.67 us gliding (`examples/g
 
 **Unfinished**: the hold logic in real time (awaiting the lead's decision); the waveshapers and PW; VCO 1's load (C1, R13, the comparator, the diode triangle shaper); the trigger's test against ngspice and the debug workspace run, both stopped at the run's time limit while waiting for a slot (the SY-1's two reference runs held all four from about 09:00); both paced benches, queued for the exclusive lock and stopped with the run.
 
-**The trigger against ngspice** (`trigger`, release, ngspice required, omarchy): edges within 5.43 us of ngspice's whole keyboard section (0.064 % of the 8.48 ms delay), the early edge after a re-press with C17 unsettled included; level within 0.023 mV. Ceilings 7 us and 1 mV (`docs/realtime/rt-vco-hi-2/omarchy-trigger.txt`).
+**The trigger against ngspice** (`trigger`, release, ngspice required, Linux workstation): edges within 5.43 us of ngspice's whole keyboard section (0.064 % of the 8.48 ms delay), the early edge after a re-press with C17 unsettled included; level within 0.023 mV. Ceilings 7 us and 1 mV (`docs/realtime/rt-vco-hi-2/linux-trigger.txt`).
 
 ### The waveshapers and PW (fourth part, 2026-11-09)
 
@@ -148,7 +148,7 @@ References: the whole sections in ngspice 47 on the Windows machine, measured af
 
 PW 1.0 gives no pulse in either (the reference is above the saw's peak).
 
-**The saws meet the brief at every pitch and are guarded** (`shapers`, 0.02 dB; its references are run through the lab on omarchy and have not run yet: every slot was held by the SY-1's reference runs).
+**The saws meet the brief at every pitch and are guarded** (`shapers`, 0.02 dB; its references are run through the lab on the Linux workstation and have not run yet: every slot was held by the SY-1's reference runs).
 **The triangle and the pulses do not, above C-1.** Two causes, both measured:
 1. At each reset the saw sweeps through zero in about 1.5 us; IC2.b, slewing at 1 V/us, makes a glitch in the triangle of about 1 V for 2 us (1.71 to 2.12 V us a reset, varying with pitch), as large as the triangle's own 9th harmonic at C-3. The static table has no such glitch.
 2. Each comparator takes the reset as the ideal ramp's jump at its area-equivalent instant; the real ramp crosses each threshold during its 1 to 2 us rise. A microsecond is a tenth of VCO 2's 50 us narrow pulse at C-3, and moves a near-square's small even harmonics (VCO 1's at -41 dB) by decibels.
@@ -187,19 +187,19 @@ Commits: 6d523d5, 34b69bf.
 
 **Cost, cheaper** (`cost-unlocked-2.txt`, same figures as above, `round9-cheaper.txt`): the per-sample follower now starts from a predictor and takes one or two Newton steps, and each sample's comparator curvature goes in as two kinks a sign keeping its first three moments (one kink at the centroid lost 0.6 dB on the pulses). One VCO's core and shapers: 0.15 us a sample at C-1, 0.24 at C-3, 0.48 at C-4 (VCO 1), 0.79 for VCO 2 at 4.2 kHz, unpaced at a load of 8.2. Still beyond D114's 0.6 us for the path with both VCOs at high pitch; measured without the lock. What is left per sample: the comparator's own work (its switching point, the reset windows' 41 pieces) and the triangle's kink search; the next saving is to advance the comparator across a whole reset window in one closed form while it is clamped.
 
-**Listening**: https://[tailnet-host-redacted]:8443/rt-vco-hi-2.html now has the waveshapers beside ngspice (VCO 1's saw, triangle at C-1 and C-3, pulse; VCO 2's narrow pulse), each labelled with its measured distance, and the triangle and pulses marked as not yet within the brief. Verified from the Windows machine over the tailnet (every file 200, hashes equal). Commits a639a27, 9492d85.
+**Listening**: https://[local-host]:8443/rt-vco-hi-2.html now has the waveshapers beside ngspice (VCO 1's saw, triangle at C-1 and C-3, pulse; VCO 2's narrow pulse), each labelled with its measured distance, and the triangle and pulses marked as not yet within the brief. Verified from the Windows machine over the local network (every file 200, hashes equal). Commits a639a27, 9492d85.
 
 **The reruns**: the first debug workspace run of this part (7de750d) failed two tests for want of space: the temporary volume's quota was full, partly from that run's own EG2 work directories (`os error 122` in `eg2_events` and `eg2_hybrid`). I stopped it by exact PID, removed only the three directories it had made, and restarted it with `TMPDIR` and `MS20_EG2_EVENTS` under `~/.cache` (the lead may want the brief to say so). It is running; slots were held by the SY-1's reference run, one process holding all four for over 90 minutes.
 
-**The reruns, so far.** The debug workspace run at 329984b with temporary files under `~/.cache`: 252 passed in 47 binaries, none failed, one ignored; only the shapers test is missing, which I stopped so its references could run in parallel (`shapers` then passed in release on omarchy, `docs/realtime/rt-vco-hi-2/shapers/omarchy-shapers-test.txt`). It made the 13 missing whole-section references on omarchy: all 32 pitch cases now agree (VCO 1 within 0.0286 cent, VCO 2 within 0.0113; `sections-32/omarchy-pitch-all-32.txt`; the Windows hand runs agreed with them to 0.0006 cent). A second full debug run at the final head is running; the paced benches follow it.
-**The shapers test**: six cases guarded on omarchy (saws 0.02 dB; triangle and pulses at ceilings a little above their figures, a recorded shortfall where above 0.05 dB). VCO 1 at C-3 with PW 0 is left out: ngspice 47 on omarchy (KLU) stops at 0.682 s with a timestep too small at Q5 in that deck, twice; on Windows (SPARSE) it ran. I did not change the reference's solver to make it run.
+**The reruns, so far.** The debug workspace run at 329984b with temporary files under `~/.cache`: 252 passed in 47 binaries, none failed, one ignored; only the shapers test is missing, which I stopped so its references could run in parallel (`shapers` then passed in release on the Linux workstation, `docs/realtime/rt-vco-hi-2/shapers/linux-shapers-test.txt`). It made the 13 missing whole-section references on the Linux workstation: all 32 pitch cases now agree (VCO 1 within 0.0286 cent, VCO 2 within 0.0113; `sections-32/linux-pitch-all-32.txt`; the Windows hand runs agreed with them to 0.0006 cent). A second full debug run at the final head is running; the paced benches follow it.
+**The shapers test**: six cases guarded on the Linux workstation (saws 0.02 dB; triangle and pulses at ceilings a little above their figures, a recorded shortfall where above 0.05 dB). VCO 1 at C-3 with PW 0 is left out: ngspice 47 on the Linux workstation (KLU) stops at 0.682 s with a timestep too small at Q5 in that deck, twice; on Windows (SPARSE) it ran. I did not change the reference's solver to make it run.
 **The whole path with the shapers** (`PitchPath::with_shapers`, `pitch_cost`'s `-shapers` cases): preliminary and unpaced, 0.89 to 2.03 us a sample with both VCOs: beyond D114's 0.6 us. The locked bench measures it with the rest.
 Commits since the report's last entry: 5a9de98, cd982d6, f9f0cb8, 84a98c5, fdb7ac2, dc1a53c.
 
 **The reruns, done.** The full debug workspace run at dc1a53c, ngspice required, temporary files under `~/.cache`: 253 passed in 48 binaries, none failed, one ignored (`docs/realtime/rt-vco-hi-2/workspace-debug-dc1a53c.txt`). Both paced benches under the exclusive lock at 47192a4 (`docs/realtime/cost.md`, "Locked, paced"): one core 0.009 to 0.092 us a sample; the pitch path without the shapers 0.058 to 0.34 us, within D114's 0.6 us at every case; **with both VCOs' shapers 0.57 to 1.64 us, over it**; worst blocks at most 705 us of CPU (13 % of the period); no allocations. The first locked pitch bench found the shapers allocating at every reset (the triangle glitch's lookup built a vector); fixed in 47192a4 before the bench that is recorded. The core's bench waited its 30 minutes for the lock once (the SY-1's sessions held it) and ran at the second try. `BENCH_WAIT` now bounds that wait.
 
 **Where this part ends.**
-- Done and guarded: portamento at device level offline (within 0.010 % of ngspice); the trigger (within 5.43 us, `trigger`); the hold after release (`PitchPath::release`); VCO 2 at its loaded boundary (all 32 cases on omarchy within 0.0113 cent, VCO 1 within 0.0286, `vco_pitch`); the saws (within 0.0152 dB, `shapers`); VCO 1's triangle at C-1 (0.049 dB).
+- Done and guarded: portamento at device level offline (within 0.010 % of ngspice); the trigger (within 5.43 us, `trigger`); the hold after release (`PitchPath::release`); VCO 2 at its loaded boundary (all 32 cases on the Linux workstation within 0.0113 cent, VCO 1 within 0.0286, `vco_pitch`); the saws (within 0.0152 dB, `shapers`); VCO 1's triangle at C-1 (0.049 dB).
 - Recorded shortfalls, guarded at ceilings: the triangle above C-1 (1.18 and 2.75 dB), the pulses (0.09 to 0.19 dB, 1.83 dB at VCO 2's spectral null), the real-time portamento (first-order, ceilings in `portamento`).
 - Not done: the hold logic in real time (the lead's decision, above); the shapers within the cost (the path with them is 0.57 to 1.64 us a sample, against 0.6); VCO 1's load in its core's map.
 Commits since the last entry: 1ce15c0, 589e289, e5f3d2b, 47192a4, and this one.

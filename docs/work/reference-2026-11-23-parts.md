@@ -1,6 +1,6 @@
 # Task: the owner's second answers on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from bdd14bb, after the build task and its round 2. Read `docs/work/reference-2026-11-23-build-report.md`
 (both parts) first: it found the questions answered here. The lead merges; you never push or merge.
 

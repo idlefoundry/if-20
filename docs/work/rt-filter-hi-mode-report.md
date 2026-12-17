@@ -1,5 +1,5 @@
 HI's filter mode is built, its distances from ngspice are measured and guarded, and its listening page is published; its worst block at the costliest settings misses the 34 % limit.
-Branch w/rt-filter-hi-mode from origin/w/realtime (e7e7f57), this worker's checkout on omarchy; nothing pushed or merged.
+Branch w/rt-filter-hi-mode from origin/w/realtime (e7e7f57), this worker's checkout on the Linux workstation; nothing pushed or merged.
 
 1. The quality is data: `rev1::Quality::Hi` (the default, the model at twice the host's rate) or `Quality::Higher` (four times), through `Path::with_quality`.
    Both use the trapezoidal rule and the period-back start. `the_quality_sets_the_rate` holds the rates.
@@ -20,7 +20,7 @@ Branch w/rt-filter-hi-mode from origin/w/realtime (e7e7f57), this worker's check
    The worst blocks fall in the first 0.25 s, while the oscillation builds up, at up to 6 iterations a solve.
    Three start predictors and four Newton settings left it at 3.2 to 3.4 iterations, so I stopped under the stop rule.
    For the lead to choose: run HI at four times at these settings, or give the filters a larger block.
-4. Listening: https://[tailnet-host-redacted]:8443/rt-filter-hi-mode.html has ngspice, the higher quality and HI side by side at LP 7 PEAK 7, the EG2 sweep, and LP 6 PEAK 10 oscillating for 2 s. Each file is labelled with its measured distance.
+4. Listening: https://[local-host]:8443/rt-filter-hi-mode.html has ngspice, the higher quality and HI side by side at LP 7 PEAK 7, the EG2 sweep, and LP 6 PEAK 10 oscillating for 2 s. Each file is labelled with its measured distance.
    All twelve files were fetched from the Windows machine (lab-windows), and their SHA-256 matched the staged ones.
 
 Checks: fmt and workspace clippy -D warnings pass.

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "parent_commit": "2c795b40fe9725cf367df1b4ff6cd58caa4f65bf",
   "protocol_commit": "741ac4b",
   "logging_patch_commit": "20f95e4",

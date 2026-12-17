@@ -1,6 +1,6 @@
 # Task: real-time whole-voice assembly (`hi::voice::Voice`, REV 1 on `REFERENCE_2026_11_23`) (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy, from
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation, from
 the commit that adds this brief (after `bd2d6bb`, where the VCA optimisation, EG1/MG, and noise/mixer/ring-mod
 lanes are all merged). The lead merges; you never push or merge.
 
@@ -100,7 +100,7 @@ the shared-machine rules and `docs/brief-realtime.md` are binding.
 - Never search `~/Code` broadly; never read, list or search `~/Code/DAW-v2`, `~/Code/daw-scratch` or
   `~/Code/daw-corpus-*`. `~/Code/ms20-reference` is read-only.
 - SSH can drop: run long jobs detached (`nohup ... > log 2>&1 < /dev/null &`). Commit small steps as you go.
-- Checks (debug on omarchy): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+- Checks (debug on the Linux workstation): `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
   and `REQUIRE_NGSPICE=1 cargo test -p ms20 -p ms20-circuit -p ms20-lab --no-fail-fast` (rerun any `run_cached` race
   test warm to confirm; note any load-guard failures). Every new check seen failing when its feature is broken.
 

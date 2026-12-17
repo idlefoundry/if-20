@@ -2,7 +2,7 @@ The D47 continuation stopped on the fresh three-experiment rule; no further simu
 D47 is provisional pending the owner: VCO-containing outputs use -55 dB residual; all other D40 targets stay unchanged.
 The lead attributes the prior -56 to -58 dB grid floor and -56.590509 dB solver residual to oscillator reset-timing noise.
 The previous D40-only results, stop ledger and report are archived separately, without losing terminated-run records.
-All evidence uses omarchy, ngspice 47, nice 19 and idle I/O priority through the kit's slots and shared timing lock.
+All evidence uses Linux workstation, ngspice 47, nice 19 and idle I/O priority through the kit's slots and shared timing lock.
 Parts, device cards, trims and lead-owned records are unchanged; nothing is pushed or merged.
 Native traces are integrated into centered uniform interval means, written as PWL with round-trip precision.
 Control and audio replay rates are independent; each proof doubles only its cut while holding the other input fixed.

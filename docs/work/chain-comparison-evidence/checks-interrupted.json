@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "source_commit": "2c364992e26b4c0c16d572fa3362642628cb09af",
   "nice": 19,
   "io_priority": "ionice -c3",

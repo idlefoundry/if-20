@@ -1,8 +1,8 @@
 {
   "production_revision": "ef6943dd5deb70d9e429728a65c43ca024281455",
   "recorded_utc": "2026-10-07T12:11:36.454638+00:00",
-  "machine": "omarchy",
-  "kernel": "7.2.5-3-omarchy",
+  "machine": "lab-linux",
+  "kernel": "7.2.5-3-linux",
   "cpu": "AMD Ryzen 7 7800X3D 8-Core Processor",
   "nice": "19",
   "file_sha256": {

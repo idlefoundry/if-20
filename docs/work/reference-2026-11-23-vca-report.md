@@ -1,8 +1,8 @@
 # The KLM-307 VCA in real time, and the default switch: worker report
 
-Branch `w/reference-2026-11-23-build` (worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy),
+Branch `w/reference-2026-11-23-build` (worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation),
 from bef4c9b. Brief: `docs/work/reference-2026-11-23-vca.md` (the owner's answers of 2026-11-24). Every simulation
-is ngspice 47 on omarchy through plugin-kit-spice's slots; every timing run is under the timing lock held
+is ngspice 47 on the Linux workstation through plugin-kit-spice's slots; every timing run is under the timing lock held
 exclusively, with `uptime` before and after. Builds and tests ran at nice 19 under `ionice -c3` with
 `CARGO_BUILD_JOBS=4`, offline, in the task's own `CARGO_TARGET_DIR` (`~/.cache/ms20-vca/target`). No other
 machine ran anything.
@@ -190,7 +190,7 @@ Not needed: the VCA's model renders with FILTER TYPE REV 1, and REV 2 is still r
 ## 4. Cost: over the slice (the owner's decision)
 
 Paced at 256 frames and 48 kHz, one thread, release with `debug = 1`, nice 19 under `ionice -c3`. Each run is
-`scripts/realtime/bench_filter_hi2.sh` under the exclusive timing lock, five 2 s runs a case, on omarchy from
+`scripts/realtime/bench_filter_hi2.sh` under the exclusive timing lock, five 2 s runs a case, on the Linux workstation from
 12:45 to 12:49 at load 2.5 to 4.6. The figures are on-CPU µs a sample (the median) and each case's worst block,
 against the 1.81 ms limit at 256 frames. The joined path is 2026-11-23's; 2026-11-06 is the early VCA's three
 blocks, timed in the same session.
@@ -225,7 +225,7 @@ By the brief this stops here (question 1). I didn't start an optimisation round.
 ## 5. The VCO 1 C-4 case
 
 `shapers::ref23_vco1_at_c4_with_pw_half_matches_ngspice` adds VCO 1 at C-4 (1 section, 8.3796 V) with PW 0.5 on
-2026-11-23, in place of the PW 0 case. ngspice 47 on omarchy (KLU) runs it to the end (45,474 rows). The model:
+2026-11-23, in place of the PW 0 case. ngspice 47 on the Linux workstation (KLU) runs it to the end (45,474 rows). The model:
 - the saw within 0.0151 dB (ceiling 0.02);
 - the pulse within 0.0832 dB (ceiling 0.1);
 - the triangle within 2.7547 dB, the same figure as 2026-11-06's C-4, its recorded shortfall (ceiling 2.9).
@@ -265,13 +265,13 @@ PW 0.5 (1aface4).
 
 ## 7. Checks, commits, machines and scratch
 
-Every check ran in debug on omarchy at nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4`, offline, in
+Every check ran in debug on the Linux workstation at nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4`, offline, in
 `~/.cache/ms20-vca/target`. The lab's run caches were copied from the worktree's `target/` to
 `~/.cache/ms20-vca/labcache`, and `MS20_AUX_CACHE`, `MS20_FILTERS_CACHE`, `MS20_PATCH_CACHE`,
 `MS20_PITCH_CACHE` and `MS20_POWER_CACHE` pointed there, so no run wrote into the worktree's `target/`.
 
 All on the code of 1aface4 (the report commit after it changes only documents), from 14:47 to 15:37 at load
-4 to 39 (`full-checks.log`). omarchy had rebooted at 13:01, after the timing runs and before this run.
+4 to 39 (`full-checks.log`). Linux workstation had rebooted at 13:01, after the timing runs and before this run.
 
 - `cargo fmt --all -- --check`: passes.
 - `cargo clippy --workspace --all-targets -- -D warnings`: passes.
@@ -299,7 +299,7 @@ Commits on `w/reference-2026-11-23-build`:
 - 1aface4: the C-4 case's ceilings;
 - the report commit: this report, `docs/realtime/filter-hi.md`'s joined-block section, the evidence.
 
-Machines: omarchy only, ngspice 47 through plugin-kit-spice's slots, timing under the exclusive
+Machines: Linux workstation only, ngspice 47 through plugin-kit-spice's slots, timing under the exclusive
 `~/.cache/daw-timing.lock`. The Mac only edited files and drove ssh. No process was killed, no audio device was
 opened, and nothing was downloaded, pushed or merged. `docs/decisions.md` and `docs/work/STATUS.md` weren't
 touched.

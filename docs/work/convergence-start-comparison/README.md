@@ -45,7 +45,7 @@ comparator and photocoupler card forms. It is historical evidence, not a
 fresh fourth matched control. Its twelve typed section elements, controls,
 trims and rails match A. No new historical transient was run.
 
-Exactly three new simulations ran on omarchy with ngspice 47, sequentially
+Exactly three new simulations ran on the Linux workstation with ngspice 47, sequentially
 through plugin-kit-spice's four slots and shared timing lock, at nice 19
 under `ionice -c3`. Each requests 25.010 ms under a 120 CPU s limit, at
 25 degrees Celsius, default tolerances, Gear order 2 and a 2 us maximum

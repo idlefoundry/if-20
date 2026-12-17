@@ -1,6 +1,6 @@
 # Filter clock experiment evidence
 
-All new files were made on omarchy on 2026-11-04. The branch starts at
+All new files were made on the Linux workstation on 2026-11-04. The branch starts at
 `w/korg35-devices`, commit `3dab04c`. The task and D49 to D50 were read from main.
 No circuit, card, trim, solver rung or production Rust source was changed.
 

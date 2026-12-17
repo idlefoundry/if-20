@@ -22,4 +22,4 @@ decks are reused. This cancellation is not a collapse or a convergence result.
 | L3h | complete | 268.520 | 0 |
 | L3q | simulator-failure | 54.884 | 143 |
 
-Excluded child CPU cost is 324.704 s on omarchy.
+Excluded child CPU cost is 324.704 s on the Linux workstation.

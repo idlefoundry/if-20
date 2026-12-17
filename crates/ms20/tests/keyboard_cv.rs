@@ -23,7 +23,7 @@ use ms20_circuit::{
 use std::fmt::Write;
 
 const KEYS: [usize; 7] = [0, 6, 12, 18, 24, 30, 36];
-/// A ceiling a little above the first figure (2026-11-09, omarchy: `vco1_cv` within 52 nV, both
+/// A ceiling a little above the first figure (2026-11-09, Linux workstation: `vco1_cv` within 52 nV, both
 /// VCOs' currents within 0.00012 cent at seven keys).
 const CEILING_CENTS: f64 = 0.0003;
 
@@ -71,7 +71,7 @@ fn check(cal: Calibration, ceiling: f64) {
                             .filter(|p| p.refdes == "J24.normal"),
                     );
                     let mut deck = String::from(
-                        "MS-20 keyboard CV into both converters; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
+                        "MS-20 keyboard CV into both converters; Linux workstation\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 vntol=1e-9\n",
                     );
                     deck.push_str(&ms20_lab::models::library());
                     for (rail, volts) in circuit::RAILS {

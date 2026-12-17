@@ -1,6 +1,6 @@
 # Task: the real-time models on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from 071422b. The branch already contains `w/realtime` at 3f158f6, the real-time stage. The lead merges;
 you never push or merge.
 
@@ -70,7 +70,7 @@ the shared-machine rules and the real-time brief's rules are binding.
 - Checks: `cargo fmt --all -- --check`, clippy `-D warnings`, and `REQUIRE_NGSPICE=1 cargo test` in debug for every
   crate you touch, now including `ms20`. Report which tests failed only on the load guard.
 - Every new check must be seen failing with its feature broken.
-- Listening previews (the shared-machine rules: the private Tailscale page through `scripts/publish-listening.sh`) are wanted if
+- Listening previews (the shared-machine rules: the private local-network listening page through `scripts/publish-listening.sh`) are wanted if
   you can render the new build beside the old one and beside the hardware takes, honestly labelled. If that isn't
   quick, say so and skip it.
 - Stuck rule: three experiments in a row with no identified cause, or two hours on one failure, means stop that

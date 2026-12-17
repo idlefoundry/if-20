@@ -94,7 +94,7 @@ def saved_nodes(deck):
 def artifact(root, label):
     fixture, record = read(root / (label + '-fixture.json')), read(root / (label + '.json'))
     work = root / 'cache' / label
-    check(record['status'] == 'completed' and record['machine'] == fixture['machine'] == 'omarchy', 'incomplete or foreign source')
+    check(record['status'] == 'completed' and record['machine'] == fixture['machine'] == 'lab-linux', 'incomplete or foreign source')
     for file, key in [('circuit.cir', 'executable_deck_sha256'), ('plot0.raw', 'raw_sha256'), ('ngspice.log', 'log_sha256')]:
         check(digest(work / file) == record[key], 'changed source ' + file)
     check(fixture['executable_deck_sha256'] == record['executable_deck_sha256'], 'fixture deck mismatch')
@@ -322,7 +322,7 @@ def prepare(version):
             (work / 'circuit.cir').write_text(deck)
             check((work / 'circuit.cir').read_text() == deck, 'written deck changed')
             nodes = saved_nodes(deck)
-            fixture = {'machine': 'omarchy', 'ngspice': version, 'group': 'Oscillators',
+            fixture = {'machine': 'lab-linux', 'ngspice': version, 'group': 'Oscillators',
                 'setup': original['fixture']['setup'], 'solver': solver, 'duration_seconds': DURATION,
                 'maximum_step_seconds': solver['maximum_step_seconds'], 'saved_variables': len(nodes)+1,
                 'saved_nodes': nodes, 'whole_voice': False, 'control_hz': RATE, 'audio_hz': 1000000,
@@ -353,7 +353,7 @@ def run_case(label):
 
 
 def analyse():
-    result = {'machine': 'omarchy', 'window_seconds': [START, END], 'cases': {}, 'pairs': {}}
+    result = {'machine': 'lab-linux', 'window_seconds': [START, END], 'cases': {}, 'pairs': {}}
     for label in CASES:
         trace, _, log, provenance = artifact(ROOT, label)
         result['cases'][label] = {'provenance': provenance, 'operating_point': operating_point(log),
@@ -369,7 +369,7 @@ def analyse():
 def execute(arguments):
     check((len(arguments) == 1 and arguments[0] in ['audit', 'prepare', 'analyse']) or
           (len(arguments) == 2 and arguments[0] == 'run'), 'usage: compare.py audit|prepare|analyse|run CASE')
-    check(socket.gethostname() == 'omarchy' and os.nice(0) == 19, 'run on omarchy at nice 19')
+    check(socket.gethostname() == 'lab-linux' and os.nice(0) == 19, 'run on the Linux workstation at nice 19')
     # Even cached/read-only command entry points fail closed on a missing tool.
     # This is only the wrapper's version query, never a transient diagnostic.
     version = tool_version()

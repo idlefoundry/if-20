@@ -47,7 +47,7 @@ run. Do not try options one after another.
 ## Branch and machine
 
 Work in your own checkout on a new branch: `git switch -c w/filter-time w/korg35-devices`. Use
-your own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-filter-time`). Run on **omarchy**, through
+your own `CARGO_TARGET_DIR` (`~/.cache/ms20-target-filter-time`). Run on **Linux workstation**, through
 the kit's slots, because the collapses being compared were made there and another machine's
 ngspice build differs in its last bits (D50). Check `nice` first; run builds and simulations so
 they sit at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another worker (calibration)

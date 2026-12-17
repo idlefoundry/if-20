@@ -1,6 +1,6 @@
 # Task: merge `w/rt-vco-hi-2` into the reference-build line, then the VCO models on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from fc3ac54. The owner approved this merge on 2026-11-24 ("merge w/rt-vco-hi-2 in here"). It's a local
 merge only: never push, never merge into any other branch, and don't touch `w/rt-vco-hi-2` itself.
 

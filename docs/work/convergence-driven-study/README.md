@@ -7,7 +7,7 @@ at an actual timestep collapse in L2 driven low-pass; L3 through L7
 are not run after that simulator failure. Only simulator errors or timestep
 collapse stop the walk; a CPU-limited rung is recorded and disqualified.
 The study is bounded to 1200 CPU s per transient, through the kit's
-shared slots and timing lock, at nice 19 and ionice class 3 on omarchy.
+shared slots and timing lock, at nice 19 and ionice class 3 on the Linux workstation.
 All comparisons use ngspice 47 on this one machine. Exact decks, logs,
 settings and native step summaries are retained. Native rawfiles and
 wrappers remain locally and are ignored. The two original L0 traces

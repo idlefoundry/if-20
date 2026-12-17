@@ -50,7 +50,7 @@ def reuse_audit(label):
 
 
 def analyse():
-    result = {'machine': 'omarchy', 'window_seconds': [prior.START, prior.END], 'cases': {}}
+    result = {'machine': 'lab-linux', 'window_seconds': [prior.START, prior.END], 'cases': {}}
     for label in CASES:
         if not (ROOT / (label + '.json')).exists():
             continue

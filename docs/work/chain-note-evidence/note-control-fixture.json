@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "group": "Control",
   "setup": {
@@ -185,7 +185,7 @@
     "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
     "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "native_sources": [],
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47"
   },
   "cache_key": "aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17"

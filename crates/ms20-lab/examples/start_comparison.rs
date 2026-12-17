@@ -242,7 +242,7 @@ fn execute(root: &Path) -> Result<(), String> {
         .parse::<f64>()
         .map_err(|e| e.to_string())?;
     if !load.is_finite() || load > 24. {
-        return Err("omarchy load exceeds 24".into());
+        return Err("host load exceeds 24".into());
     }
     std::fs::create_dir(root).map_err(|e| e.to_string())?;
     std::fs::write(root.join(".gitignore"), "*.raw\nngspice-bounded.sh\n")

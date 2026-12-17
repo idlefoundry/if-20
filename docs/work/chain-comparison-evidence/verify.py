@@ -30,8 +30,8 @@ COMMANDS = [
 
 
 def main():
-    if socket.gethostname() != 'omarchy' or os.nice(0) != 19:
-        raise RuntimeError('verification requires omarchy at nice 19')
+    if socket.gethostname() != 'lab-linux' or os.nice(0) != 19:
+        raise RuntimeError('verification requires the Linux workstation at nice 19')
     report = {'machine': socket.gethostname(), 'source_commit': subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip(), 'nice': os.nice(0),
         'io_priority': 'systemd IOSchedulingClass=idle', 'profile': 'debug',

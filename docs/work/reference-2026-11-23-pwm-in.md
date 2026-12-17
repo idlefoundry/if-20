@@ -1,6 +1,6 @@
 # Task: the open take's dials, then PWM IN on `REFERENCE_2026_11_23` (worker brief)
 
-Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy. This
+Branch `w/reference-2026-11-23-build`, worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation. This
 continues from 77198bd. Read `docs/work/reference-2026-11-23-build-report.md` first, all four parts. The lead
 merges; you never push or merge.
 

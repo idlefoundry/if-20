@@ -44,7 +44,7 @@ tolerances with Gear order 2 and a 2 us maximum step, provisionally.
 
 ## Machines
 
-omarchy first (check `uptime`; at most four ngspice runs at once through the kit's slots). If its
+Linux workstation first (check `uptime`; at most four ngspice runs at once through the kit's slots). If its
 load is above 24, you may run on the Windows machine (`ssh windows`; ngspice 47 at
 `C:\Spice64\bin\ngspice_con.exe`; PowerShell, no bash; run the netlists the lab writes, at below
 normal priority, one directory per run under `C:\Users\lab\ms20-runs\`) and copy the

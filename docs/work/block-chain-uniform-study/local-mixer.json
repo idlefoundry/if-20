@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "phase": "local-mixer",
   "status": "complete",
@@ -9,7 +9,7 @@
         "identity": {
           "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -276,7 +276,7 @@
         "identity": {
           "netlist_sha256": "cd011bb09aba98db80c6b7656e282f9375388babdb4617ef5ca9580ea1388cf3",
           "input_sha256": "dd6fc4c5f98453ce18545841077e1d71caa2c40324745f6fc6b5772d74382d02",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -504,7 +504,7 @@
         "identity": {
           "netlist_sha256": "cd011bb09aba98db80c6b7656e282f9375388babdb4617ef5ca9580ea1388cf3",
           "input_sha256": "dd6fc4c5f98453ce18545841077e1d71caa2c40324745f6fc6b5772d74382d02",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -732,7 +732,7 @@
         "identity": {
           "netlist_sha256": "99b15ac72b38f1d23619104f37cf1ef6770d5e9cdd1925be26d8f0e6baf68d24",
           "input_sha256": "4a8e637443aae9ef86592ef1af8e3f8f3a2d6d6eb60e7bbfe8f1bcbaccc92c3c",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -985,7 +985,7 @@
       "model_identity": {
         "netlist_sha256": "cd011bb09aba98db80c6b7656e282f9375388babdb4617ef5ca9580ea1388cf3",
         "input_sha256": "dd6fc4c5f98453ce18545841077e1d71caa2c40324745f6fc6b5772d74382d02",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.3,
         "solver": {
@@ -1004,7 +1004,7 @@
       "actual_identity": {
         "netlist_sha256": "99b15ac72b38f1d23619104f37cf1ef6770d5e9cdd1925be26d8f0e6baf68d24",
         "input_sha256": "4a8e637443aae9ef86592ef1af8e3f8f3a2d6d6eb60e7bbfe8f1bcbaccc92c3c",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.3,
         "solver": {

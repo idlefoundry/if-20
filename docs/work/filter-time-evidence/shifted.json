@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "status": "collapsed",
   "command": [
     "~/worktrees/ms20-circuit/wt-626945ee/scripts/ngspice.sh",

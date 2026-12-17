@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "source_commit": "5b7349b94aa1eb0d7b8f8bf9529fe4cea7679b1a",
   "profile": "debug",
   "priority_prefix": [

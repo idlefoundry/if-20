@@ -12,7 +12,7 @@ use ms20_circuit::{Panel, part::Section};
 use std::fmt::Write;
 /// The sweep: 0.5 to 9 V in 0.25 V.
 const CV: (f64, f64, f64) = (0.5, 9.0, 0.25);
-/// A ceiling a little above the first figure (2026-11-09, omarchy: within 0.00002 cent for both).
+/// A ceiling a little above the first figure (2026-11-09, Linux workstation: within 0.00002 cent for both).
 const CEILING_CENTS: f64 = 1e-4;
 
 fn panel(section: Section, sections: usize) -> Panel {
@@ -29,7 +29,7 @@ fn deck(cal: &Calibration, section: Section, panel: &Panel, exp: f64) -> String 
     let id = section.id();
     let typed = parts(section, panel, cal).expect("converter parts");
     let mut deck = format!(
-        "MS-20 {id} converter and cascode, DC; omarchy\n.temp 25\n.options reltol=1e-6 abstol=1e-15 vntol=1e-9\n"
+        "MS-20 {id} converter and cascode, DC; Linux workstation\n.temp 25\n.options reltol=1e-6 abstol=1e-15 vntol=1e-9\n"
     );
     deck.push_str(&ms20_lab::models::library());
     for (rail, volts) in ms20_circuit::circuit::RAILS {

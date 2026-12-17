@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "case": "grid-2MHz",
   "status": "completed",
   "command": [

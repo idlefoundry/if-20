@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "decision": "D54 with the lead's common 0.25 us offset",
   "status": "complete",
   "control_offset_seconds": 2.5e-07,

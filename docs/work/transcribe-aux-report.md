@@ -1,6 +1,6 @@
 # Auxiliary transcription report
 
-Resumed on omarchy on 2026-10-07. All independent transcription work is finished.
+Resumed on the Linux workstation on 2026-10-07. All independent transcription work is finished.
 Five sections contain 172 typed records, with generated pages and tables checked part for part.
 The literal equivalence table consumes every reviewed auxiliary and archive ESP element both ways,
 under one node renaming; every permitted change names T2/T3/T5/T6/T7/T11/T12/T13 or D15/D18.
@@ -23,7 +23,7 @@ The shared comparator card is unchanged. The lead should test the proposal befor
 All five 5 ms standalone runs now pass. The ESP exception checks exact message, node, order,
 completed source recovery and normal exit; every other warning/error, NaN and short run fails.
 Preamp gain, both C5 cutoff responses, burst envelope/trigger and five whole-block tone outputs
-are tabulated beside the manual in esp.md, with named tests and omarchy cache evidence.
+are tabulated beside the manual in esp.md, with named tests and Linux workstation cache evidence.
 The burst gives ENV 4.059 V, decay 21.958 ms against R3/C1's 22 ms, and trigger 5.097 V to ground.
 CV tracks 50/100 Hz at 4.028 mV/Hz; at 500/1000/2500 Hz the default filter prevents crossings.
 Converter-wide tracking remains unvalidated: full wide-band and series-input fixtures warn at

@@ -34,7 +34,7 @@ PEAK limiters, the VCAs, the envelopes' CMOS switching, the MG). Nothing voiced 
 
 | What | Where |
 |---|---|
-| The gold standard: quality modes, numerics, every figure against ngspice | the CA-72, `github.com/idlefoundry/ca-72` `main` (on omarchy `~/Code/ca-72`, read with `git show github/main:`): `docs/circuit/numerics.md`, `docs/history.md`, `docs/decisions.md`, `crates/ca72` |
+| The gold standard: quality modes, numerics, every figure against ngspice | the CA-72, `github.com/idlefoundry/ca-72` `main` (on the Linux workstation `~/Code/ca-72`, read with `git show github/main:`): `docs/circuit/numerics.md`, `docs/history.md`, `docs/decisions.md`, `crates/ca72` |
 | A sibling's real-time voice and its scoring | `<sy1-lab>`: `docs/circuit/fidelity.md`, `cost.md` |
 | A real-time brief of the same shape | `<tr808-lab>/docs/brief-realtime.md` |
 | Measuring renders (pitch, LUFS, spectra, onsets) | `plugin-kit-analysis` |
@@ -90,14 +90,14 @@ where that helps; at least as tight as the CA-72's figures):
 Record every shortfall with a ceiling a little above its figure, so a regression still fails. Never
 loosen a tolerance to pass.
 
-**CPU**, as the CA-72's, on the same machine: omarchy is its Linux reference (AMD Ryzen 7 7800X3D).
+**CPU**, as the CA-72's, on the same machine: the Linux workstation is its Linux reference (AMD Ryzen 7 7800X3D).
 48 kHz, paced, one voice on one thread unless stated:
 - **HI:** about **13 to 18 %** of a core at 256 frames, worst block within **34 %**; at 128 frames
   the worst block within **1 ms**;
 - **LO:** about **2 %** of a core a voice, worst block within **0.2 ms** at 256 frames;
 - **ULTRA:** reported, and no more than the CA-72's ULTRA (about one core a voice);
 - **POLY** to 10 voices on plugin-kit's pool, as the CA-72's: ten HI voices and ten LO voices
-  measured paced on omarchy;
+  measured paced on the Linux workstation;
 - **the acceptance gate** (the CA-72's R11): the Mac (M-series), 48 kHz, 256 frames, POLY 10, every
   scenario for 60 s, headless, every block within **60 %** of its period, worst block included;
 - idle: effectively nothing (a voice sleeps when its output and contours have settled).
@@ -137,7 +137,7 @@ These are the owner's standing rules (the shared-machine rules).
 4. **The scenarios scored** in `docs/realtime/fidelity.md`: Reference against ngspice, ULTRA and HI
    against Reference, LO against HI, each measure with its tolerance, pass or bounded shortfall.
 5. **A bench** for the CPU budgets, paced, its matrix written before the first review: one voice and
-   POLY 10 in each mode; 44.1, 48 and 96 kHz; 128 and 256 frames; omarchy, the Windows machine and
+   POLY 10 in each mode; 44.1, 48 and 96 kHz; 128 and 256 frames; the Linux workstation, the Windows machine and
    the Mac.
 6. **Something the owner can hear early,** on the listening page (`scripts/publish-listening.sh`):
    the model beside ngspice and beside the hardware reference's takes.
@@ -162,7 +162,7 @@ agreed first, host testing and the release runbook. A brief of its own may come.
 - **Solves stopping at their caps unnoticed** (the CA-72's contours: 20 to 447 times a render): count
   them, require none.
 - **Benchmarks of the default patch only** (the SY-1's hi-hat): the matrix covers the extremes.
-- **Spinning at real-time priority froze omarchy:** never spin.
+- **Spinning at real-time priority froze the Linux workstation:** never spin.
 - **Release builds hid faults that debug builds catch:** test in debug.
 - **Here:** the calibration is provisional and two-headed (REV 1 and REV 2, two VCAs): keep every
   calibrated value data, and render each switch position in the scenarios.
@@ -179,9 +179,9 @@ agreed first, host testing and the release runbook. A brief of its own may come.
 
 - Every block passes its ngspice figures; every scenario is scored in the four modes, every shortfall
   bounded and explained (`docs/realtime/fidelity.md`).
-- The CPU budgets are met on omarchy and the acceptance gate on the Mac, measured paced
+- The CPU budgets are met on the Linux workstation and the acceptance gate on the Mac, measured paced
   (`docs/realtime/cost.md`); an idle voice costs effectively nothing.
 - The owner has heard the model beside ngspice and the hardware reference.
 - The review is done, and its findings are fixed or recorded.
 - `cargo fmt --all -- --check`, clippy `-D warnings`, and `cargo test --workspace` in debug pass on
-  omarchy with `REQUIRE_NGSPICE=1`, on the Mac and on the Windows machine.
+  the Linux workstation with `REQUIRE_NGSPICE=1`, on the Mac and on the Windows machine.

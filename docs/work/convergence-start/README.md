@@ -6,7 +6,7 @@ The seeded noise source covers the requested simulation duration. The modulation
 VCA's R22 loads `eg1_mvca` directly, as drawn; J15 has no normal contact.
 
 The named test `typed_voice_joins_and_runs_five_ms` failed. The retained run was
-made with `ms20-lab note-prefix docs/work/convergence-start` on omarchy, using
+made with `ms20-lab note-prefix docs/work/convergence-start` on the Linux workstation, using
 ngspice 47 through the kit, at nice 19 and under `ionice -c3`, with a 120 CPU s
 limit. It reproduced the test's failure at the same simulated time. The command
 stopped at its first, 5 ms run and did not start its 50 ms run.

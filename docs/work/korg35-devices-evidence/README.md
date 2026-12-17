@@ -1,6 +1,6 @@
 # Korg35 device and filter evidence
 
-All files in this directory were made on omarchy, using ngspice 47 at nice 19
+All files in this directory were made on the Linux workstation, using ngspice 47 at nice 19
 and idle I/O priority through the kit's four shared slots and timing lock.
 No source PDF or rendered crop is committed. The owner supplied the PDFs;
 main's D48 manifest already records them. SHA-256s checked before reading are

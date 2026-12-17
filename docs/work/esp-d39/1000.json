@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "frequency_hz": 1000.0,
   "cv_mean_v": 7.344386544584522,

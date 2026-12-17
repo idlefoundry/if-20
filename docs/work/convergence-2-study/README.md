@@ -1,6 +1,6 @@
 # The calibrated voice's convergence study
 
-Every run is made on omarchy, at nice 19 under idle I/O priority, through the pinned
+Every run is made on the Linux workstation, at nice 19 under idle I/O priority, through the pinned
 plugin-kit-spice runner and its four shared slots and shared timing lock. The runner's
 own log is `runner.log`, the final study record is `study.json`, and each case and rung
 has its own directory. Each run requests 300 ms under a 1,200 CPU-second limit.
@@ -46,8 +46,8 @@ re-derivation is ignored. No test skips for a missing ngspice tool. `fmt.log` an
 `clippy.log` retain the final formatting and Clippy results. See `checks.md`.
 
 On 2026-10-07, the launcher alone waited from about 18:26 to 18:30 UTC while
-omarchy's one-minute load exceeded 24. The active simulator continued without a
-pause. The launcher resumed at load 18.38; every comparison stays on omarchy.
+the Linux workstation's one-minute load exceeded 24. The active simulator continued without a
+pause. The launcher resumed at load 18.38; every comparison stays on the Linux workstation.
 
 The final study is `no-choice`: 28 runs, 17 complete and 11 collapse, with
 5896.836 child CPU seconds. Every run finishes below its 1200 CPU-second bound.

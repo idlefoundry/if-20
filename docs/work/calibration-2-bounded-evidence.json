@@ -1,9 +1,9 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "status": "Complete: adopted Factory meets all adjustment targets, the ignored re-derivation passed once, and the authorized debug workspace check passed. 7-4 is not run.",
   "authorization": {
     "at_utc": "2026-11-04T22:02:56.208060+00:00",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "clarification": "A measured iteration that is closing in is progress, not a failure for the two-hour rule. The previous stop was premature.",
     "policy": {
       "resume_at": {
@@ -237,12 +237,12 @@
   "slow_test_log": "target/calibration-2-bounded-test.log",
   "workspace_log": "target/calibration-2-bounded-workspace.log",
   "candidate_1_c4_checkpoint": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "cache_directory": "target/calibration-2/cache/b2e51e81a846f72d7541c4092857ab07edc5327efd9944054eccd571a58035b2",
     "identity": {
       "netlist_sha256": "b0908998de37aa6e91a6d8b39a83f769343d704ade8c4cbecd059cbb69d8ba93",
       "input_sha256": "491aca9a9264e2f8d2b9c8f4d5024ac9c151e92302e9772ff6479a7ae6d635bc",
-      "machine": "omarchy",
+      "machine": "lab-linux",
       "ngspice": "ngspice-47",
       "duration_seconds": 0.2029435385978,
       "solver": {
@@ -307,7 +307,7 @@
   },
   "workspace_check": {
     "source_commit": "a905cee",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "profile": "debug",
     "command": "REQUIRE_NGSPICE=1 cargo test --offline --workspace -- --skip cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool --skip every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start",
     "exit_code": 0,
@@ -377,7 +377,7 @@
       "identity": {
         "netlist_sha256": "89adbc8dd2e43b986f3776a7cec3a4adb96e4067f7ca6650426fc7bfdf492031",
         "input_sha256": "7971a3eabc4065a77901468a143b9448751a720f27597cf99d79a7c73fbf9933",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.2717441543913,
         "solver": {
@@ -442,7 +442,7 @@
       "identity": {
         "netlist_sha256": "38ffdef7d5afe87433b1ff05a11352a786157840cc3bbf8fb669bbccf89bb741",
         "input_sha256": "d10b0df1affe702b800d682aa13123037b645b98f4db6729df10ba8d8c4dde0b",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.2258770771957,
         "solver": {
@@ -507,7 +507,7 @@
       "identity": {
         "netlist_sha256": "b0908998de37aa6e91a6d8b39a83f769343d704ade8c4cbecd059cbb69d8ba93",
         "input_sha256": "491aca9a9264e2f8d2b9c8f4d5024ac9c151e92302e9772ff6479a7ae6d635bc",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.2029435385978,
         "solver": {
@@ -1577,7 +1577,7 @@
   },
   "lead_requested_pause": {
     "at_utc": "2026-11-05T02:09:33.793440+00:00",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "requested_by": "lead",
     "reason": "Another project needs ~/.cache/daw-timing.lock exclusively for about 20 minutes.",
     "resumption_requires": "The lead explicitly sends lock free. Elapsed time alone does not authorise resuming.",
@@ -1703,7 +1703,7 @@
     "full_test_passed": false
   },
   "stored_confirmation": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "trims": {
       "keyboard_ratio": 0.5,
       "keyboard_null": 0.482733340726496,
@@ -1893,7 +1893,7 @@
     "status": "passed",
     "launch_commit": "25d79fa",
     "rust_source_commit": "522af7f",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "profile": "debug",
     "nice": 19,
     "io_class": 3,
@@ -1916,7 +1916,7 @@
     },
     "elapsed_seconds": 12635.21,
     "test_result": "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 12 filtered out; finished in 12635.21s",
-    "output": "Factory adjustment re-derivation passed on omarchy: Trims { keyboard_ratio: 0.5, keyboard_null: 0.482733340726496, one_pitch: 0.16177672336273563, one_null: 0.03423242149996813, two_pitch: 0.045931389071339764, two_null: 0.0853540621061285, high_pass_cutoff: 0.5, low_pass_cutoff: 0.5, eg1_null: 0.5, sample_hold_null: 0.5, modulation_vca: 0.5, noise: 0.5, esp_null: 0.5, esp_frequency: 0.5 }",
+    "output": "Factory adjustment re-derivation passed on the Linux workstation: Trims { keyboard_ratio: 0.5, keyboard_null: 0.482733340726496, one_pitch: 0.16177672336273563, one_null: 0.03423242149996813, two_pitch: 0.045931389071339764, two_null: 0.0853540621061285, high_pass_cutoff: 0.5, low_pass_cutoff: 0.5, eg1_null: 0.5, sample_hold_null: 0.5, modulation_vca: 0.5, noise: 0.5, esp_null: 0.5, esp_frequency: 0.5 }",
     "stored_scale_rows": 32,
     "scale_counts": {
       "inside": 31,
@@ -2671,7 +2671,7 @@
   "completion_workspace_check": {
     "source_commit": "6d702c5",
     "rust_source_commit": "522af7f",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "profile": "debug",
     "nice": 19,
     "io_class": 3,

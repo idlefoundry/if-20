@@ -1,5 +1,5 @@
 The owner approved downloading the two named MC-family manufacturer sheets.
-Both PDFs are cached privately on omarchy and pinned in the source manifest.
+Both PDFs are cached privately on the Linux workstation and pinned in the source manifest.
 MC14007UB/D is July 2014 revision 11, seven pages and 118755 bytes.
 MC14069UB/D is August 2014 revision 11, six pages and 112525 bytes.
 The publisher is ON Semiconductor; neither sheet authenticates a vintage Motorola die.

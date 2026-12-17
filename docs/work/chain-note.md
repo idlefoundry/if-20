@@ -42,7 +42,7 @@ WAV is the first thing the owner will hear.
 ## Branch and machine
 
 Your own checkout, on a new branch: `git switch -c w/chain-note main`. Your own
-`CARGO_TARGET_DIR` (`~/.cache/ms20-target-chain-note`). omarchy, through the kit's slots (every
+`CARGO_TARGET_DIR` (`~/.cache/ms20-target-chain-note`). Linux workstation, through the kit's slots (every
 comparison on one machine, D50). Check `nice` first; builds and simulations at nice 19 under
 `ionice -c3`, with `CARGO_BUILD_JOBS=4`; `MS20_CHAIN_SHARE_SLOTS=1` where the chain's checks need
 it. If another project's lead asks the lead for the timing lock, the lead will tell you to pause.

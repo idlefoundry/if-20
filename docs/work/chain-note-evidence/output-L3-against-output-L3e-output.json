@@ -64,5 +64,5 @@
   "passes": true,
   "first_deck_sha256": "335c70c23548bb5dbbce7852f1f5857a7fd7a839b297f99aa6acb3e61adba387",
   "second_deck_sha256": "b4014f0387eaef84020bca134dfd46f072e7a2f9ec9cbf270a50826eaa7ce066",
-  "machine": "omarchy"
+  "machine": "lab-linux"
 }

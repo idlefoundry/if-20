@@ -1,4 +1,4 @@
-On 2026-11-04 on omarchy, branch w/filter-time started at w/korg35-devices commit 3dab04c.
+On 2026-11-04 on the Linux workstation, branch w/filter-time started at w/korg35-devices commit 3dab04c.
 The single L3q experiment held every replay's own initial value for 20 ms and extended the run to 0.32 s.
 It still collapsed at 125.03 ms, naming j2sk94-instance j_hp_ic9_q4, rather than the circuit prediction of 145.03 ms.
 This meets the clock prediction: the original replay had reached only 105.03 ms when the solver failed.

@@ -210,7 +210,7 @@ failures:
 ---- native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes stdout ----
 
 thread 'native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes' (2563591) panicked at crates/ms20-lab/tests/block_chain.rs:358:25:
-omarchy load must be below 24; ~/.cache/ms20-rt-vco-hi/tmp/.tmpDac9mX
+host load must be below 24; ~/.cache/ms20-rt-vco-hi/tmp/.tmpDac9mX
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 
@@ -398,7 +398,7 @@ failures:
 ---- every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start stdout ----
 
 thread 'every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start' (2590038) panicked at crates/ms20-lab/tests/patches.rs:320:37:
-steam: patch gate requires omarchy load below 24
+steam: patch gate requires host load below 24
 note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
 
 

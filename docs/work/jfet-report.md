@@ -1,5 +1,5 @@
 The worker merged w/convergence at 203d200 into w/jfet in 198ed59.
-All work and simulations were made on omarchy with ngspice 47, nice 19 and ionice class 3.
+All work and simulations were made on the Linux workstation with ngspice 47, nice 19 and ionice class 3.
 The shared simulator slots and timing lock were used; Cargo was offline with four build jobs and its own target.
 No source was downloaded and no protected record, other card, part, trim, option, other branch or remote was edited.
 

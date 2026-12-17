@@ -136,7 +136,7 @@ def continuation(summary):
 def main(phase):
     path = ROOT / 'study.json'
     summary = read('study.json') if path.exists() else {
-        'machine': 'omarchy', 'decision': 'D54 with the lead\'s common 0.25 us offset',
+        'machine': 'lab-linux', 'decision': 'D54 with the lead\'s common 0.25 us offset',
         'status': 'running', 'control_offset_seconds': 0.25e-6,
         'source_commit': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip(),
         'targets': {'period_ppm': 58., 'harmonic_db': 0.1, 'vco_residual_db': -55.}}

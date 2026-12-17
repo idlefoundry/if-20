@@ -1,4 +1,4 @@
-# omarchy, ngspice 47 (plugin-kit-spice), all 32 references run on omarchy (the 13 missing made by the debug workspace run of 2026-11-09), cargo test --release -p ms20 --test vco_pitch, REQUIRE_NGSPICE=1, model at fdb7ac2
+# Linux workstation, ngspice 47 (plugin-kit-spice), all 32 references run on the Linux workstation (the 13 missing made by the debug workspace run of 2026-11-09), cargo test --release -p ms20 --test vco_pitch, REQUIRE_NGSPICE=1, model at fdb7ac2
 vco1 1 sections, 1.0461 V: 260.8231 Hz, ngspice 260.8212 Hz, +0.01237 cents
 vco1 1 sections, 2.0941 V: 522.5506 Hz, ngspice 522.5470 Hz, +0.01180 cents
 vco1 1 sections, 4.1914 V: 1045.0341 Hz, ngspice 1045.0261 Hz, +0.01322 cents

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "phase": "inputs",
   "status": "gap",
@@ -9,7 +9,7 @@
         "identity": {
           "netlist_sha256": "77f85e780eb1981a703382c29004f59781550f14262966566efc9a1994c13809",
           "input_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -276,7 +276,7 @@
         "identity": {
           "netlist_sha256": "cd011bb09aba98db80c6b7656e282f9375388babdb4617ef5ca9580ea1388cf3",
           "input_sha256": "dd6fc4c5f98453ce18545841077e1d71caa2c40324745f6fc6b5772d74382d02",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -504,7 +504,7 @@
         "identity": {
           "netlist_sha256": "ebb14e3b629fda53c071f44d2bef640ada1b38c30dac87d7f5971c875fc76001",
           "input_sha256": "c2b1f941de857d1d181ef9c0d71acb1546499d79fb03caeb53ba7c64425cd7b8",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -732,7 +732,7 @@
         "identity": {
           "netlist_sha256": "a623adfb78a5a028587c216c8b52827ec5e8f3640d0dfc57d17d9a7bbca7ffb8",
           "input_sha256": "d0b55dc71d64ca24e292d67ba81591a6f464199e2c78c48a85652d44e9ff157e",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {
@@ -960,7 +960,7 @@
         "identity": {
           "netlist_sha256": "b6a4860c28da79e9eed3db0c8177b1446c4478ecc0a8b1cbaec8a5b9a8f69151",
           "input_sha256": "c0fc669a63190ddaccaddfffefdbdecbcd044f9b7b14448c7295d404a2089caa",
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "duration_seconds": 0.3,
           "solver": {

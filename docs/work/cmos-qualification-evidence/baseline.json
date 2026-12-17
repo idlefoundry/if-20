@@ -1,7 +1,7 @@
 {
   "phase": "baseline",
   "identity": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
     "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
     "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
@@ -434,7 +434,7 @@
       "cache": "~/.cache/ms20-cmos-qualification/native/e1050ae11cd0c69645e382247c936a2f35c834c8649f1c6dcf62471781a8f9d9",
       "record": {
         "inputs": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
           "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
           "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
@@ -874,7 +874,7 @@
       "cache": "~/.cache/ms20-cmos-qualification/native/9c25006a61ea171e3f1bd3e82cd78999cbecdc155bcbee60e2486c9312eff062",
       "record": {
         "inputs": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
           "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
           "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
@@ -1316,7 +1316,7 @@
       "cache": "~/.cache/ms20-cmos-qualification/native/fd7536c4fc4677bb08fafc29e1e5b9677e151ebff90eeae4ef552d64a5fb25fe",
       "record": {
         "inputs": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
           "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
           "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
@@ -1544,7 +1544,7 @@
       "cache": "~/.cache/ms20-cmos-qualification/native/ee4090f29b5b9047d7a990c14f5f7d97b031f032dc9af16fe157e3048ff4ea18",
       "record": {
         "inputs": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
           "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
           "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
@@ -1758,7 +1758,7 @@
       "cache": "~/.cache/ms20-cmos-qualification/native/3b00742b123521615f3c2e63b6c35d6d7092889c6299bd0fdf254d2b753ab3da",
       "record": {
         "inputs": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
           "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
           "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",
@@ -1972,7 +1972,7 @@
       "cache": "~/.cache/ms20-cmos-qualification/native/c822604dd0e578556d5e2111157614efc19070487a3e60f96e59240a21f1f349",
       "record": {
         "inputs": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "tool_sha256": "9639f50106e4ee605f5b2b7d6a902ad4debf3f8be2b1cd861207cf06c568e2f4",
           "tool_version": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******\n",
           "wrapper_sha256": "f151866798fcc5b3a035f56e88760b5df75c74ce9ebe47ca1c1efd2d8b6ada1e",

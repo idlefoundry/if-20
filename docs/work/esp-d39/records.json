@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "merge_commit": "ca06896",
   "wait_seconds": 0.2,

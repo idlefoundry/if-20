@@ -289,7 +289,7 @@
     }
   },
   "deck_sha256": "e325b3bd45a9288e7471e8b3eea28bec2034c0e347089a75e73d780f98bdbdc4",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
   "duration_seconds": 0.025,

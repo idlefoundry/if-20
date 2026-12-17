@@ -1,4 +1,4 @@
-On 2026-11-04 on omarchy, the Korg35's 2SC1623 and 2SA812 cards were derived
+On 2026-11-04 on the Linux workstation, the Korg35's 2SC1623 and 2SA812 cards were derived
 from the cached NEC sheets, read in zoomed crops and checked against main's hashes.
 I propose L5 and M5, respectively: both include NEC's nominal hFE 200; Korg's
 selection remains unknown. The component record identifies every derived and GS parameter.

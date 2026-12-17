@@ -7,7 +7,7 @@ D28 settles the held key; it does not impose identical initial voltages or oscil
 The replay holds its first centered interval mean back to zero, rather than replaying the key switch.
 Both inputs match the retained Rust writer in all 29,999 nonterminal diagnostic cells exactly.
 
-Protocol 11aa42a precedes every new transient. All four 0.3 s cases complete on omarchy with ngspice 47.
+Protocol 11aa42a precedes every new transient. All four 0.3 s cases complete on the Linux workstation with ngspice 47.
 They retain the same circuit, ring, mixer, downstream load, panel, trims, 100 kHz replay and 0.25 us offset.
 Only the two selected input histories differ within a pair; source provenance is never relabeled.
 D54 has no audio replay to separate here; its written-deck collision check is tested.

@@ -72,7 +72,7 @@ characterise it in the report and stop under the stop rule rather than experimen
 `docs/decisions.md`, `docs/work/STATUS.md` (the lead's), `crates/ms20-circuit`, `main`, any other
 branch, any remote, `~/Code/ms20-reference` (read only), other repositories, the machine's
 settings, other users' processes. No push, no merge, no download beyond what `cargo` fetches
-for the locked dependencies. Run on omarchy only.
+for the locked dependencies. Run on the Linux workstation only.
 
 ## The machine
 

@@ -1,6 +1,6 @@
 # Required D31 checks
 
-Checks run in debug on omarchy at nice 19 under ionice class 3, with
+Checks run in debug on the Linux workstation at nice 19 under ionice class 3, with
 CARGO_BUILD_JOBS=4, CARGO_TARGET_DIR=$PWD/target/convergence and offline
 Cargo. REQUIRE_NGSPICE=1 is set for workspace and voice tests. The
 workspace simulators inherit a 120 CPU s limit; the voice gate has its

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "group": "Oscillators",
   "setup": {
@@ -102,7 +102,7 @@
       "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
       "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "note-control",
         "status": "completed",
         "command": [
@@ -232,7 +232,7 @@
     "native_sources": [
       "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d"
     ],
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47"
   },
   "cache_key": "f735c873923521caf1973ed36899bf958c02e1194cc071e7188763bb58fdf74a"

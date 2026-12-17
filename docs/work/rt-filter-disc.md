@@ -33,7 +33,7 @@ that breaks a guarded figure is out; never the figure.
 ## Stop
 
 When a candidate keeps every figure at 2 us or less at the default panel and LP 7 PEAK 7, finish
-it (tests, tables, the listening comparison on the Tailscale page, verified from another tailnet
+it (tests, tables, the listening comparison on the local-network listening page, verified from another local network
 machine) and report. Or, when every listed candidate is measured without success, stop and
 report the best figures: HI then runs at twice the rate with the trapezoidal rule and its measured
 distances (D112). Three experiments in a row without an identified cause, or two hours on one
@@ -46,5 +46,5 @@ A new branch from the merged real-time stage: `git fetch origin && git switch -c
 origin/w/realtime`, in your existing checkout (your earlier branch is merged there). Your own
 `CARGO_TARGET_DIR`. Everything else as rt-filter-hi-2's brief: nice 19, `ionice -c3`,
 `CARGO_BUILD_JOBS=4`, the exclusive lock for timing with the load recorded, no push or merge, the
-lead's files untouched, no audio device. Load-gated tests may refuse when omarchy's load is 24 or
+lead's files untouched, no audio device. Load-gated tests may refuse when the Linux workstation's load is 24 or
 more; say so. Report in `docs/work/rt-filter-disc-report.md`, at most 40 lines.

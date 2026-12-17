@@ -1,6 +1,6 @@
 # One observation of the retained joined start
 
-The parent is 2c333ad on omarchy. The retained executable deck is SHA-256
+The parent is 2c333ad on the Linux workstation. The retained executable deck is SHA-256
 cce198e735f4b42dc91ea654972b7c3e5979f3484a512aeb9677403239f6626a.
 Its 680 accepted states end at 0.0005780519028110536 s. The last steps shrink
 below 10 fs while the saved keyboard storage and modulation outputs barely move.

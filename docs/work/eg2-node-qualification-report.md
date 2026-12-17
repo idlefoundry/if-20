@@ -17,7 +17,7 @@ It does not establish the first nonlinear mechanism, a real-chip capacitance,
 a transient-Jacobian history, a correction or any reference acceptance.
 No transient, bias sweep, alternate model, added capacitor or second invocation ran.
 The durable allowance is consumed; no automatic follow-up is authorized.
-The native cache is ~/.cache/ms20-eg2-node-qualification on omarchy.
+The native cache is ~/.cache/ms20-eg2-node-qualification on the Linux workstation.
 Record, fixture, source/log hashes and the measurement are retained in the evidence directory.
 The invocation used the wrapper's slots/lock at nice 19 under idle I/O.
 Child CPU was 0.013858 s and wall time 0.020703 s.

@@ -46,7 +46,7 @@ All 4 cases run against full 13-section ngspice (`ms20_lab::voice::run_cached`, 
 
 ## Paced 48 kHz Cost (`scripts/realtime/bench_voice.sh`, `REFERENCE_2026_11_23`)
 
-Measured on `omarchy` (Ryzen 7 7800X3D) at `nice 19` / `ionice -c3` under `~/.cache/daw-timing.lock` (3 x 2.10 s runs per case; host load average 30.6–51.9 during capture, 0 allocations per audio block, 0 solver caps):
+Measured on `Linux workstation` (Ryzen 7 7800X3D) at `nice 19` / `ionice -c3` under `~/.cache/daw-timing.lock` (3 x 2.10 s runs per case; host load average 30.6–51.9 during capture, 0 allocations per audio block, 0 solver caps):
 
 ### 256 frames (5.333 ms deadline)
 | Case | Mean us/sample (3 runs) | Worst block CPU (ms) | Allocs | Caps |

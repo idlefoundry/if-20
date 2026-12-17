@@ -17,7 +17,7 @@ panel and provisional trims. The low-pass case sets peak to 1, cutoff to
 to their highest position, both waveforms to saw and the filters open.
 Only the plain and low-pass cases ran; the bright case was not started.
 
-All actual runs are sequential on omarchy with ngspice 47, at nice 19
+All actual runs are sequential on the Linux workstation with ngspice 47, at nice 19
 under ionice class 3, through the kit's four slots and shared timing lock.
 Each has a 600 CPU s bound. L0 uses Gear order 2, reltol 1e-3, trtol 7
 and a 4 us maximum step. Both transient analyses reach 0.3 s and accept

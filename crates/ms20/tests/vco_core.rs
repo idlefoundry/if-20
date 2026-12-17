@@ -82,7 +82,7 @@ fn deck(cal: &Calibration, section: Section, boundary: Boundary, current: f64) -
         Boundary::Loaded => panic!("the loaded core is tested in vco_pitch"),
     };
     let mut deck = format!(
-        "MS-20 {name} {what}, ideal current; omarchy\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n"
+        "MS-20 {name} {what}, ideal current; Linux workstation\n.temp 25\n.options method=gear maxord=2 reltol=1e-6 abstol=1e-15 vntol=1e-9 chgtol=1e-18 trtol=1\n"
     );
     deck.push_str(&ms20_lab::models::library());
     for (rail, volts) in ms20_circuit::circuit::RAILS {
@@ -219,7 +219,7 @@ fn cents(a: f64, b: f64) -> f64 {
     1200.0 * libm::log2(a / b)
 }
 
-/// Ceilings a little above the first figures (2026-11-08, omarchy, ngspice 47 with these decks:
+/// Ceilings a little above the first figures (2026-11-08, Linux workstation, ngspice 47 with these decks:
 /// pitch within 0.0077 cent for VCO 1 and 0.0068 for VCO 2, threshold within 0.029 mV, top within
 /// 0.0094 mV, the reset's rise within 0.22 ns), so that a regression fails. The brief's figure for
 /// pitch is 0.1 cent; the reference itself moves 0.004 to 0.010 cent between a 2000th and a
@@ -230,7 +230,7 @@ const TOP_CEILING_V: f64 = 1.5e-5;
 const RISE_CEILING_S: f64 = 3e-10;
 
 /// The same with the buffer and cascode in the network, the current at the cascode's source
-/// (first figures, 2026-11-09, omarchy: pitch within 0.0077 cent for VCO 1 and 0.0069 for VCO 2,
+/// (first figures, 2026-11-09, Linux workstation: pitch within 0.0077 cent for VCO 1 and 0.0069 for VCO 2,
 /// threshold within 0.029 mV, top within 0.0097 mV, rise within 0.22 ns).
 const CORE_PITCH_CEILING_CENTS: f64 = 0.01;
 const CORE_BOTTOM_CEILING_V: f64 = 4e-5;
@@ -446,7 +446,7 @@ fn render(map: Arc<CoreMap>, current: f64, seconds: f64, rate: f64) -> Vec<f64> 
 }
 
 /// Harmonics 1 to 20 below 20 kHz, against ngspice's exact Fourier series of its steady period:
-/// first figures 0.0157 dB for VCO 1 and 0.0036 dB for VCO 2 on omarchy (the brief: 0.05 dB), rising with the
+/// first figures 0.0157 dB for VCO 1 and 0.0036 dB for VCO 2 on the Linux workstation (the brief: 0.05 dB), rising with the
 /// harmonic as the reset's 1.27 us (VCO 1) and 0.61 us (VCO 2) shape is left out of the ideal jump.
 const HARMONIC_CEILING_DB: f64 = 0.02;
 

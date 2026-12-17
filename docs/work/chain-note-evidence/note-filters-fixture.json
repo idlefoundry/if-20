@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "group": "Filters",
   "setup": {
@@ -102,7 +102,7 @@
       "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
       "raw_sha256": "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "note-control",
         "status": "completed",
         "command": [
@@ -140,7 +140,7 @@
       "deck_sha256": "89a6c9070cd274494ee4faf387b4825201ca574f442ff6023b769e2197970000",
       "raw_sha256": "b9d6df9a07a904702f56f64a1cce1ff76a666bd01675529997cbcddf2399efda",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "note-oscillators",
         "status": "completed",
         "command": [
@@ -276,7 +276,7 @@
       "9cbe2faeaa655ce57d78d450bafe903e6a667242b6279f20865cfa6e9bcaca0d",
       "b9d6df9a07a904702f56f64a1cce1ff76a666bd01675529997cbcddf2399efda"
     ],
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47"
   },
   "cache_key": "b25f72bfccb92da853e421fc2edb70a5d05db1e51619cace77d0384d20d921ca"

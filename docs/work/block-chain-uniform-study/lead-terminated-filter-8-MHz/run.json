@@ -2,7 +2,7 @@
   "identity": {
     "netlist_sha256": "0c826549e3998cf324573d7d78e54d87e01d4011cac03b2fb1be28e736ee75b6",
     "input_sha256": "f6a61e3835d688bdba8835b25fc71d397e140990ad365e6c047d8a82770ca29f",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "duration_seconds": 0.3,
     "solver": {

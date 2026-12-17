@@ -23,8 +23,8 @@ digest, save, raw_summary = prior.digest, prior.save, prior.raw_summary
 def run(label):
     if label not in ["L3q", "L3e"]:
         raise ValueError("only the prescribed L3q and conditional L3e are allowed")
-    if socket.gethostname() != "omarchy" or os.nice(0) != 19:
-        raise ValueError("run must be on omarchy at nice 19")
+    if socket.gethostname() != "lab-linux" or os.nice(0) != 19:
+        raise ValueError("run must be on the Linux workstation at nice 19")
     fixture = json.loads((ROOT / "fixture.json").read_text())
     work = ROOT / "cache" / label
     record_path = ROOT / f"{label}.json"

@@ -1,11 +1,11 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "code": "3a54846",
   "resumption_record_commit": "f67af64",
   "status": "Stopped under the two-hour rule with VCO1 unresolved; no new factory constants",
   "authorization": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "at_utc": "2026-11-04T17:28:34.238064+00:00",
     "authorization": "The lead accepted 3a54846 and explicitly authorised rerunning VCO2 C-1 with the corrected endpoint. The previous run was interrupted for scope, not a numerical failure. If this note fails again, record it and stop.",
     "previous_termination_marker": "terminated-before-authorized-resume.json",
@@ -17,7 +17,7 @@
       "identity": {
         "netlist_sha256": "13fabe8ae597c2441885ee9528e5499513c271e1f628d57364446b194514667a",
         "input_sha256": "8abc870ceef642738044c7c15fe9f894fd8072621fbf4d5c550fb5fecbbd8a04",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.3899234374421,
         "solver": {
@@ -1530,7 +1530,7 @@
   },
   "tool_session_interruption": {
     "at_utc": "2026-11-04T20:46:22.075491+00:00",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "cause": "Tool session interrupted externally; neither calibration test nor its ngspice child remains. The running cache has no complete.json, failed.json or terminated.json. Resume the same unchanged procedure from complete caches.",
     "interrupted_note": "target/calibration-2/cache/ffb74da94deba5c7b082a95f517fb67f1ac5a003decb309691f7469c51acf683",
     "stop_deadline_utc": "2026-11-04T21:55:02.480974+00:00",
@@ -1727,13 +1727,13 @@
     "exit_code": 0,
     "log": "target/calibration-2-resume-static-checks.log",
     "profile": "debug",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "nice": 19,
     "ionice": "idle",
     "cargo_build_jobs": 4
   },
   "worker_stop": {
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "status": "stopped_under_two_hour_rule",
     "stopped_at_utc": "2026-11-04T21:55:18.489830+00:00",
     "first_four_c_miss_observed_at_utc": "2026-11-04T19:55:02.480974+00:00",
@@ -1747,7 +1747,7 @@
       "identity": {
         "netlist_sha256": "b0908998de37aa6e91a6d8b39a83f769343d704ade8c4cbecd059cbb69d8ba93",
         "input_sha256": "491aca9a9264e2f8d2b9c8f4d5024ac9c151e92302e9772ff6479a7ae6d635bc",
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "ngspice": "ngspice-47",
         "duration_seconds": 0.2029435385978,
         "solver": {

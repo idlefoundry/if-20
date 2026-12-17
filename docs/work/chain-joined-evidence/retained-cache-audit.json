@@ -1,11 +1,11 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "tool": "******\n** ngspice-47 : Circuit level simulation program\n** Compiled with KLU Direct Linear Solver\n** The U. C. Berkeley CAD Group\n** Copyright 1985-1994, Regents of the University of California.\n** Copyright 2001-2026, The ngspice team.\n** Please get your ngspice manual from https://ngspice.sourceforge.io/docs.html\n** Please file your bug-reports at http://ngspice.sourceforge.net/bugrep.html\n** Creation Date: Mon Sep 28 19:09:49 UTC 2026\n******",
   "prior_cache_reads": {
     "control-L3": {
       "work": "~/.cache/ms20-chain-comparison-630a20b/control-L3",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "control-L3",
         "status": "completed",
         "command": [
@@ -194,7 +194,7 @@
     "whole-L3": {
       "work": "~/.cache/ms20-chain-comparison-630a20b/whole-L3",
       "record": {
-        "machine": "omarchy",
+        "machine": "lab-linux",
         "case": "whole-L3",
         "status": "completed",
         "command": [
@@ -386,7 +386,7 @@
         "label": "l1-control",
         "work": "~/worktrees/ms20-circuit/wt-fb85af63/docs/work/chain-note-evidence/cache/by-hash/aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17",
         "fixture": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "ngspice": "ngspice-47",
           "group": "Control",
           "setup": {
@@ -572,13 +572,13 @@
             "deck_sha256": "3ec694b2599e3ad9a104e7d8a632d753e1445685da302047ff2a0983c1bf84fa",
             "inputs_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
             "native_sources": [],
-            "machine": "omarchy",
+            "machine": "lab-linux",
             "ngspice": "ngspice-47"
           },
           "cache_key": "aebf4e0c7e58d8d597f77d75fb50191d6d719a3376b4bbde400dca3c151dba17"
         },
         "record": {
-          "machine": "omarchy",
+          "machine": "lab-linux",
           "case": "l1-control",
           "status": "completed",
           "command": [

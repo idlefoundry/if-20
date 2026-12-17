@@ -49,7 +49,7 @@ download.
 
 ## Machines
 
-omarchy through the kit's slots when its load is below 24; otherwise the Windows machine through
+Linux workstation through the kit's slots when its load is below 24; otherwise the Windows machine through
 the kit's native Windows slots, recording the machine.
 
 ## Done when

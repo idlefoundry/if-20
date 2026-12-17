@@ -1,4 +1,4 @@
-Completed on w/patch-gates, on omarchy, 2026-11-08, from main at c3cd57b.
+Completed on w/patch-gates, on the Linux workstation, 2026-11-08, from main at c3cd57b.
 Evidence commit 92d58b9 regenerates all fourteen manual gates through the lab's
 patch-gates command. Check-log commit ac0fbb1 retains the build, gate run,
 formatting, Clippy, patch-test and debug workspace logs beside this report.
@@ -6,7 +6,7 @@ formatting, Clippy, patch-test and debug workspace logs beside this report.
 All fourteen gates completed at 25 ms with the D28 start, ngspice 47 and the
 unchanged provisional settings. No gate failed and there are no new findings.
 The runs used 110.08254 analysis CPU seconds and 163.838649093 wall seconds.
-Every settings record names omarchy; each deck and log is retained in
+Every settings record names Linux workstation; each deck and log is retained in
 patches-gates, with its current deck hash and the regenerated results.json.
 No part, card, trim, solver setting, tolerance or gate condition was changed.
 

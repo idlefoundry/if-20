@@ -1372,7 +1372,7 @@ fn run_fresh(
         .parse::<f64>()
         .map_err(|e| e.to_string())?;
     if !load.is_finite() || load > 24. {
-        return Err("omarchy load exceeds 24".into());
+        return Err("host load exceeds 24".into());
     }
     std::fs::create_dir(out).map_err(|e| format!("fresh study directory: {e}"))?;
     let mut info = json!({"case":case, "setup":case.setup(), "solver":options, "duration_seconds":DURATION,

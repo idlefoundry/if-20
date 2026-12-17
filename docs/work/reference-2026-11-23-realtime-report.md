@@ -1,7 +1,7 @@
 # The real-time models on `REFERENCE_2026_11_23`: worker report
 
-Branch `w/reference-2026-11-23-build` (worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on omarchy),
-from 6c8145b. Brief: `docs/work/reference-2026-11-23-realtime.md`. Every simulation is ngspice 47 on omarchy
+Branch `w/reference-2026-11-23-build` (worktree `~/Code/ms20-circuit-w-reference-2026-11-23-build` on the Linux workstation),
+from 6c8145b. Brief: `docs/work/reference-2026-11-23-realtime.md`. Every simulation is ngspice 47 on the Linux workstation
 through plugin-kit-spice's slots; every timing run under the timing lock held exclusively. Builds and tests ran at
 nice 19 under `ionice -c3` with `CARGO_BUILD_JOBS=4`, offline, in the task's own `CARGO_TARGET_DIR`
 (`~/.cache/ms20-rt23/target`). No other machine ran anything.
@@ -184,7 +184,7 @@ there is read from that branch, not run:
 
 Paced at 256 frames and 48 kHz, one thread, release with `debug = 1`, nice 19 under `ionice -c3`, the exclusive
 timing lock (`scripts/realtime/bench_filter_hi2.sh PERIOD 2 hi` and `bench_eg2_timing.sh` with
-`MS20_EG2_EXAMPLE=eg2_events_cost`), omarchy 05:22 to 05:26 at load 2.0 to 3.8. Raw files are in
+`MS20_EG2_EXAMPLE=eg2_events_cost`), Linux workstation 05:22 to 05:26 at load 2.0 to 3.8. Raw files are in
 `reference-2026-11-23-realtime-evidence/cost/`.
 
 **HI's filter path** (`Path` at `Rate::Hi`, five 2 s runs a case; on-CPU µs a sample, the median, and the worst
@@ -262,7 +262,7 @@ law or compression. I don't recommend it. Either way it's the owner's and the le
 Skipped: it isn't quick. This branch has no VCO, so the new build can only be rendered as the filters under the
 calibration's period drive at LP OUT. The hardware takes are whole voices at the main output, through the VCA.
 Setting these beside each other honestly needs the VCA model or the VCO branch, plus the page's publishing and
-its check from another tailnet machine. There is no new listening-page link.
+its check from another local-network machine. There is no new listening-page link.
 
 ## 8. Questions for the owner or the lead
 
@@ -294,7 +294,7 @@ its check from another tailnet machine. There is no new listening-page link.
 
 ## 9. Checks, commits, machines and scratch
 
-All in debug on omarchy, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`, offline, in the task's own
+All in debug on the Linux workstation, at nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`, offline, in the task's own
 `CARGO_TARGET_DIR` (`~/.cache/ms20-rt23/target`), on the code of 536e02a (the report commit after it changes
 only documents):
 
@@ -332,7 +332,7 @@ Commits on `w/reference-2026-11-23-build`:
 - the report commit, with the final logs in `docs/work/reference-2026-11-23-realtime-evidence/` (its README
   lists the files).
 
-Machines: omarchy only (ngspice 47 through plugin-kit-spice's slots; the timing runs under the exclusive
+Machines: Linux workstation only (ngspice 47 through plugin-kit-spice's slots; the timing runs under the exclusive
 `~/.cache/daw-timing.lock`). The Mac only edited files and drove ssh. No process was killed. No audio device was
 opened. Nothing was downloaded, pushed or merged.
 

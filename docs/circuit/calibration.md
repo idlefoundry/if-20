@@ -1,6 +1,6 @@
 # The service manual's adjustments on the circuit
 
-This is the calibration worker's record, on omarchy with ngspice 47. The source
+This is the calibration worker's record, on the Linux workstation with ngspice 47. The source
 is `Korg_MS-20_Service_Manual.pdf`, section 7, PDF pages 13 and 14 (printed
 pages 12 and 13). Its Fig. 1 and Fig. 2 were read at 150 dpi in crops
 900 x 500 +110 +1000 and 900 x 520 +90 +480, respectively. The source and its
@@ -16,7 +16,7 @@ not been run in this continuation.
 
 ## Pitch adjustments on the block chain, D48
 
-The calibration-2 worker uses D48's two-group procedure on omarchy with
+The calibration-2 worker uses D48's two-group procedure on the Linux workstation with
 ngspice 47. D47 was accepted by the owner on 2026-11-04, as the current
 `main` decision record states. The panel, screw mapping, concert-C octave
 assumption, adjustment bounds and D37's distinction between adjustment and
@@ -47,7 +47,7 @@ period-spread and adjacent-cycle limits. A rejected note stops the serial
 calibration measurements. Each complete run retains its start-guard result.
 Missing tools, nonfinite data, short coverage and unaccepted simulator logs
 still fail. The kit's four shared slots and shared timing lock govern these
-runs on busy omarchy; the former load-24 veto is removed under D48's explicit
+runs on a busy Linux workstation; the former load-24 veto is removed under D48's explicit
 instruction to share the slots without waiting for other workers. Builds
 and simulations run at nice 19, idle I/O and four Cargo jobs, with the
 dedicated target directory `~/.cache/ms20-target-calibration-2`.
@@ -106,7 +106,7 @@ The required debug workspace run on `d98b223` ends with 114 passed, 2 failed
 and 1 ignored. Both failures are in `tests/patches.rs`:
 `cached_patch_gate_rechecks_deck_log_native_vectors_measurements_and_tool`
 and `every_manual_patch_joins_and_converges_for_25_ms_with_the_d28_start`.
-Each reports `patch gate requires omarchy load below 24`, before the relevant
+Each reports `patch gate requires host load below 24`, before the relevant
 simulation. The log is `target/calibration-2-workspace-tests.log`. Cargo's
 default fail-fast behaviour leaves the subsequent test binaries unrun.
 
@@ -439,7 +439,7 @@ remains deferred during the lock pause.
 The lead explicitly released the timing lock after the SY-1 grid finished at
 21:34:55. The requested pause is excluded from the limits. One invocation of
 `factory_adjustments_are_rederived_and_match_stored_trims` passed on the
-adopted Factory build on omarchy: 1 passed, 0 failed and 12 filtered out,
+adopted Factory build on the Linux workstation: 1 passed, 0 failed and 12 filtered out,
 exit 0, in 12635.21 seconds, including waits for shared ngspice slots.
 It resumed from midpoints using validated retained notes, completed two
 whole passes with no screw moved in the second, and checked derived and
@@ -514,7 +514,7 @@ the Rust sources and Cargo files remain unchanged since those checks.
 ## Confirmation after D38
 
 The code is `1db0644e9bd5d7b4ea98e327cbb2ef94dd43acdf`, including D38's
-generic transistor resistances, D39 and D40. Runs were made on omarchy with
+generic transistor resistances, D39 and D40. Runs were made on the Linux workstation with
 ngspice 47, Gear order 2, default tolerances and the lab's 2 µs maximum step.
 The ordered manual procedure started from `Trims::FACTORY`. Its initial VCO1
 C-1 and C-4 runs completed their native transients, but
@@ -663,7 +663,7 @@ version and machine. Its per-deck lock prevents duplicate writers. Cache
 reads repeat D31's exact ordered homotopy gate and the complete transient
 guards. The executable must exist even for a cache read. The kit owns the
 four machine-wide slots and the shared timing lock. Heavy work runs on
-omarchy at nice 19 and idle I/O, with four Cargo build jobs.
+Linux workstation at nice 19 and idle I/O, with four Cargo build jobs.
 The original 1200 CPU-second allowance interrupted VCO2's highest 2-foot C.
 That same note was repeated with a 3600 CPU-second allowance; the deck, solver,
 measurement window and gates are unchanged. An incomplete note is not cached.
@@ -713,7 +713,7 @@ simulation is inserted into the voice.
 
 ## Historical adopted adjustments, with D35 and D37
 
-The confirming pass started from the lead's supplied joint solution and took 1 whole pass. No position moved. D35 makes R169 4.3k, so the full-sustain low-pass reading is already within 500 Hz ±1 Hz at its previous VR8 position; the numerical procedure therefore leaves it there. Both filter screws remain at their prior electrical fractions. All runs use omarchy and ngspice 47.
+The confirming pass started from the lead's supplied joint solution and took 1 whole pass. No position moved. D35 makes R169 4.3k, so the full-sustain low-pass reading is already within 500 Hz ±1 Hz at its previous VR8 position; the numerical procedure therefore leaves it there. Both filter screws remain at their prior electrical fractions. All runs use the Linux workstation and ngspice 47.
 
 | Trimmer | Electrical fraction |
 |---|---|
@@ -815,9 +815,9 @@ VCO2, 2 feet, C-4 has a diagnostic mean of 4178.133051 Hz (-3.260392 cents), but
 
 `factory_adjustments_are_rederived_and_match_stored_trims` starts from `Trims::MIDPOINT`, runs the manual’s ordered adjustments and requires a confirming pass with no position moved. It requires derived and stored positions each to meet exactly the adjustment targets: every 8-foot C within 2 cents, each successive keyboard half within 0.1 percent, and both filters within 1 Hz of 500 Hz. These tolerance intervals admit multiple positions; no extra equality of their errors or track fractions is imposed. Other scales are measured and reported, with numerical misses retained as findings. Invalid data, incomplete notes, missing tools and rejected homotopy still fail.
 
-Omarchy's 11:58 reboot interrupted the former D35/D37 ignored re-derivation mid-solve; it never produced a passing result. Its completed notes remain in the historical cache, and its former assertion on scale steadiness is superseded by D37. The earlier CPU-limited attempt was interrupted and retained separately.
+The Linux workstation's 11:58 reboot interrupted the former D35/D37 ignored re-derivation mid-solve; it never produced a passing result. Its completed notes remain in the historical cache, and its former assertion on scale steadiness is superseded by D37. The earlier CPU-limited attempt was interrupted and retained separately.
 
-The D38 ignored test was run once to its end on omarchy on 2026-10-07. Its
+The D38 ignored test was run once to its end on the Linux workstation on 2026-10-07. Its
 one-minute load was 4.54 at launch, below the user's Windows threshold of 24.
 It started from `Trims::MIDPOINT` and failed after 551.95 seconds, exit 101,
 before the first adjustment. Both initial VCO1 endpoint notes report
@@ -838,7 +838,7 @@ The explicitly run ignored test's failure above is separate from that result.
 The workspace log is `target/calibration-d38-workspace-tests.log`.
 `cargo fmt --all -- --check` and
 `cargo clippy --offline --workspace --all-targets -- -D warnings` also pass.
-All checks ran on omarchy; no missing-tool skip was accepted.
+All checks ran on the Linux workstation; no missing-tool skip was accepted.
 
 The D35/D37 debug workspace suite passed 112 tests with one ignored; its output is `target/calibration-d37-workspace-final-tests.log`. Those results precede D38. `factory_targets_require_every_adjustment_and_reject_nonfinite_or_outside_readings` enforces the complete adjustment set and its bounds; `voice_uses_factory_trims_without_archive_overrides` enforces the default handoff. `scale_statistics_report_jitter_but_adjustments_reject_it_and_both_reject_bad_data` enforces diagnostic reporting without weakening adjustment steadiness or accepting nonfinite and short traces. The existing period, serialized-time, tool and shared voice tests enforce their measurement gates.
 

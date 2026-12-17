@@ -42,7 +42,7 @@ def prepare(stage, library=None):
         directory.mkdir(exist_ok=True)
         (directory / "circuit.cir").write_text(deck)
         changes = "Only save vectors are added." if stage == "before" else "Only save vectors and the two 2SK30A model cards change."
-        (directory / "source.txt").write_text(str(REPO / source) + "\nMachine: omarchy. Simulator: ngspice 47. " + changes + "\n")
+        (directory / "source.txt").write_text(str(REPO / source) + "\nMachine: lab-linux. Simulator: ngspice 47. " + changes + "\n")
 
 
 if __name__ == "__main__":

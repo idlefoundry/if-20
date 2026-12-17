@@ -1,6 +1,6 @@
 //! Writes the decks `tests/vco_core.rs` runs (both cores, C-1 to C-4 at every scale) as stand-alone
 //! ngspice decks with their analysis and a `wrdata` of the ramp, for a run by hand on another
-//! machine when omarchy's slots are taken (AGENTS.md). Prints each case's current and the map's
+//! machine when the Linux workstation's slots are taken (AGENTS.md). Prints each case's current and the map's
 //! period.
 //!
 //!     vco_core_decks OUT_DIR

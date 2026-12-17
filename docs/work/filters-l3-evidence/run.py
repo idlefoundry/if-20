@@ -50,8 +50,8 @@ def raw_summary(path, expected_variables, step, stop=None):
 
 
 def run(label):
-    if label not in CASES or socket.gethostname() != "omarchy" or os.nice(0) != 19:
-        raise ValueError("only prescribed cases on omarchy at nice 19")
+    if label not in CASES or socket.gethostname() != "lab-linux" or os.nice(0) != 19:
+        raise ValueError("only prescribed cases on the Linux workstation at nice 19")
     previous = CASES[:CASES.index(label)]
     for name in previous:
         prior = json.loads((ROOT / f"{name}.json").read_text())

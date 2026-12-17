@@ -1,6 +1,6 @@
 # Provenance of the EG2 CMOS review
 
-Reviewer: independent, fresh context, at parent `f973f39`, on omarchy,
+Reviewer: independent, fresh context, at parent `f973f39`, on the Linux workstation,
 2026-11-05. No simulator, build, test run, download or installation. Rendering and log
 reads ran at nice 19 under `ionice -c3`. Renders and crops went to a scratch directory
 outside the repository and are not re-hosted; coordinates below regenerate them.

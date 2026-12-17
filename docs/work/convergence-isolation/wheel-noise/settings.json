@@ -1,8 +1,8 @@
 {
   "commit": "6013890b64a49b4774928aabaa891717e1de4718",
   "created_utc": "2026-10-07T06:30:29Z",
-  "machine": "omarchy",
-  "kernel": "Linux omarchy 7.2.5-3-omarchy #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
+  "machine": "lab-linux",
+  "kernel": "Linux lab-linux 7.2.5-3-linux #1 SMP PREEMPT_DYNAMIC Mon, 14 Sep 2026 19:55:01 +0000 x86_64 GNU/Linux",
   "ngspice": "ngspice-47",
   "ngspice_path": "~/.local/opt/ngspice-47/bin/ngspice",
   "cpu_limit_seconds": 30,

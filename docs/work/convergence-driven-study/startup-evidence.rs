@@ -50,7 +50,7 @@ fn main() {
         *v = v[first..].to_vec();
     }
     let envelopes = measurements::released_envelopes(&cut);
-    let evidence = json!({"machine":"omarchy","ngspice":"ngspice-47",
+    let evidence = json!({"machine":"lab-linux","ngspice":"ngspice-47",
         "source":"retained native plot0.raw; no new transient",
         "requested_window_seconds":[voice::PREVIOUS_NOTE_RELEASED,setup.key_on_seconds],
         "period_limit":measurements::PERIOD_LIMIT,"oscillators":oscillators,

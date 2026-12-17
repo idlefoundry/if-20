@@ -54,7 +54,7 @@ Do not claim the previous whole-L1 comparison has passed.
 ## Scope, machine and checks
 
 Use the supplied checkout and branch, no additional checkout, with your own
-CARGO_TARGET_DIR=~/.cache/ms20-target-chain-joined. omarchy only; check nice and
+CARGO_TARGET_DIR=~/.cache/ms20-target-chain-joined. Linux workstation only; check nice and
 run heavy work at nice 19 under ionice -c3, CARGO_BUILD_JOBS=4. ngspice only
 through plugin-kit-spice or scripts/ngspice.sh with the four machine-wide slots
 and shared timing lock. No fixed pauses or time chunking; this short fixture is

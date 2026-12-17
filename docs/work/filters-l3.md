@@ -32,7 +32,7 @@ depend on them, so use the traces and trims as on `w/dyadic-grid`.
 ## Branch and machine
 
 Your own checkout, on a new branch: `git switch -c w/filters-l3 w/dyadic-grid`. Your own
-`CARGO_TARGET_DIR` (`~/.cache/ms20-target-filters-l3`). omarchy, through the kit's slots, since
+`CARGO_TARGET_DIR` (`~/.cache/ms20-target-filters-l3`). Linux workstation, through the kit's slots, since
 the comparisons are with runs made there (D50). Check `nice` first; builds and simulations at
 nice 19 under `ionice -c3`, with `CARGO_BUILD_JOBS=4`. Another worker (calibration) simulates at
 the same time: share the slots.

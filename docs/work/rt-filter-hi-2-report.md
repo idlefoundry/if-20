@@ -1,5 +1,5 @@
 The REV 1 filters and VCA from their own equations are faithful but cost about five times their slice, seventeen at the costliest settings: the stop the brief names.
-Branch w/rt-filter-hi-2 from 6d93f01, in this worker's checkout on omarchy; nothing pushed or merged.
+Branch w/rt-filter-hi-2 from 6d93f01, in this worker's checkout on the Linux workstation; nothing pushed or merged.
 
 The model is ms20::hi::rev1, derived in docs/realtime/filter-hi.md from the transcription's parts and cards at the default build.
 Each Korg35 and the VCA is its linear network reduced once onto its nonlinear junctions: Q2 and Q3 (full Gummel-Poon with charges), Q1 as an open-emitter junction, D9 with D10, and Q19.
@@ -26,8 +26,8 @@ I recommend the lead put the slice against this fidelity to the owner, as cost.m
 
 Checks: cargo fmt --check and workspace clippy -D warnings pass. Every ms20 test passes in debug with REQUIRE_NGSPICE=1.
 REQUIRE_NGSPICE=1 cargo test --workspace --no-fail-fast in debug, the three manual-patch tests skipped by name: 194 passed, 1 ignored (existing), 1 failed.
-That one, native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes, refused to start under its guard "omarchy load must be below 24"; run alone at load 16 it passed.
-The listening page https://[tailnet-host-redacted]:8443/rt-filter-hi-2.html has two labelled pairs, verified from the Windows machine.
+That one, native_chain_round_trip_cache_revalidates_tool_log_plot_and_hashes, refused to start under its guard "host load must be below 24"; run alone at load 16 it passed.
+The listening page https://[local-host]:8443/rt-filter-hi-2.html has two labelled pairs, verified from the Windows machine.
 Proposed for plugin-kit: an interpolator matching over::Half (hi/up.rs stands in), and Half skipping its zero taps.
 
 Commits: 1802028, 80e3424, f02ce0d, 13411bb, cabba08, 01f6f00, 0a43600, c73740b, 51b62dc, 428a2dc and this report's.
@@ -37,7 +37,7 @@ For the circuit-plugin skill: start a block model at the operating point of its 
 ## The measured optimisation round (appended 2026-11-08, from ddc0b7f, origin/w/realtime merged)
 
 Each change is a switch in rev1::Options, measured by scripts/realtime/study_filter_hi2.sh: the paced bench under the exclusive lock, then every ms20 test with ngspice required.
-Others loaded omarchy to 10 to 26 for most of it, so cost.md's table gives the thread's least on-CPU time a sample (schedstat); runs differ by about 5 %.
+Others loaded Linux workstation to 10 to 26 for most of it, so cost.md's table gives the thread's least on-CPU time a sample (schedstat); runs differ by about 5 %.
 (a) Twice the rate: 1.9 to 2.4 us a sample, but harmonics 0.15 to 0.20 dB, mark 8's self-oscillation 25 cents and the sweep fail their ceilings. Out.
 (b) The filters in SIMD lanes was measured by its effect, not built: column-form products in the same two-wide registers gained nothing, and the step built for AVX2 was no faster (706 against 670 ns). The step is bound by dependent chains, not vector width.
 (c) Q2's and Q3's depletion charges from a table, or linear at the operating point, keep every figure and save at most 5 to 7 %; leaving them out breaks the harmonics (1.76 dB). Not adopted.
@@ -47,7 +47,7 @@ The costliest case iterated 6 times a solve because both filters oscillate near 
 A Newton start one oscillation period back (the period from the diode control's crossings, the history interpolated by a cubic) brings it to 1.17 iterations.
 Its worst block falls from 5.4 ms to 1.76 ms, 33 % of 5.33, under the brief's 34 %. It keeps every guarded figure to the digits published and is now Options::DEFAULT.
 
-Best figures, every guarded figure kept, on a quiet omarchy (load 1, study/best): 5.17 us a sample at the default panel, 5.99 at LP 7 PEAK 7, 4.44 at both PEAKs and CUTOFFs 10 with drive 2 (worst block 1.76 ms).
+Best figures, every guarded figure kept, on a quiet Linux workstation (load 1, study/best): 5.17 us a sample at the default panel, 5.99 at LP 7 PEAK 7, 4.44 at both PEAKs and CUTOFFs 10 with drive 2 (worst block 1.76 ms).
 The accepted model measured 4.8 to 5.1, 5.7 and 18.0 us on the same bench at load 1 to 8 (rt-filter-hi-2/final-first).
 The 1.2 us slice is missed 4.3 to 5 times at the ordinary settings, so this goes to the owner as the lead said.
 What remains is two 6-control Newton solves (a 6 by 6 elimination and six exponentials each) and eight histories a 192 kHz step, four steps a sample.

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "source_commit": "d0d9e3af606e5b4626ed5ad43818d9f9dabbbf21",
   "profile": "debug",
   "cargo_target_dir": "~/.cache/ms20-target-chain-note",

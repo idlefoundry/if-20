@@ -1,2 +1,2 @@
 ~/Code/ms20-circuit-w-jfet/docs/work/convergence-d28/gate/circuit.cir
-Machine: omarchy. Simulator: ngspice 47. Only save vectors are added.
+Machine: lab-linux. Simulator: ngspice 47. Only save vectors are added.

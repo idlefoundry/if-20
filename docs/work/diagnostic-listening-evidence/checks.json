@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "new_transient_simulations": 0,
   "source_record": "docs/work/chain-note-evidence/whole-L1.json",
   "source_readiness_passes": false,

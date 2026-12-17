@@ -1,6 +1,6 @@
 # Required debug checks
 
-These checks ran on omarchy at nice 19 under ionice class 3, with
+These checks ran on the Linux workstation at nice 19 under ionice class 3, with
 CARGO_BUILD_JOBS=4 and CARGO_TARGET_DIR=$PWD/target/convergence.
 Workspace tests used REQUIRE_NGSPICE=1 and an inherited 120 CPU s limit.
 Device runs used MS20_DEVICES_CACHE=$PWD/target/convergence/d32-devices;

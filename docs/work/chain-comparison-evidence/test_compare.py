@@ -24,10 +24,10 @@ class ComparisonTests(unittest.TestCase):
             header = b'No. Variables: 3\nNo. Points: 4\nVariables:\n0 time time\n1 v(vco1_cv) voltage\n2 v(exp_control) voltage\nBinary:\n'
             (work / 'plot0.raw').write_bytes(header + array.array('d', [0., 4., 0., 1., 4., 0., 2., 4., 0., 3., 4., 0.]).tobytes())
             (work / 'ngspice.log').write_text('Initial Transient Solution\nvco1_cv 4\nexp_control 0\nNo. of Data Rows : 4\nngspice-47 done\n')
-            record = {'status': 'completed', 'machine': 'omarchy'}
+            record = {'status': 'completed', 'machine': 'lab-linux'}
             for name, key in [('circuit.cir', 'executable_deck_sha256'), ('plot0.raw', 'raw_sha256'), ('ngspice.log', 'log_sha256')]:
                 record[key] = study.digest(work / name)
-            fixture = {'group': 'Output', 'whole_voice': True, 'machine': 'omarchy',
+            fixture = {'group': 'Output', 'whole_voice': True, 'machine': 'lab-linux',
                        'duration_seconds': 3., 'maximum_step_seconds': 1.,
                        'saved_variables': 3, 'executable_deck_sha256': record['executable_deck_sha256']}
             study.save(root / 'whole.json', record)
@@ -145,7 +145,7 @@ class ComparisonTests(unittest.TestCase):
                 study.tool_version()
 
     def test_every_command_including_read_only_modes_requires_the_tool_before_cache_access(self):
-        with patch.object(study.socket, 'gethostname', return_value='omarchy'), \
+        with patch.object(study.socket, 'gethostname', return_value='lab-linux'), \
              patch.object(study.os, 'nice', return_value=19), \
              patch.object(study, 'tool_version', side_effect=FileNotFoundError('ngspice')), \
              patch.object(study, 'artifact') as cache:

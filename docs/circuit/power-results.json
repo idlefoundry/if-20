@@ -10,7 +10,7 @@
         "raw": 0.003
       }
     },
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "netlist_sha256": "379f77c05c9664767f814fd8d75c9f00c52c278872d983152253fbe5de699908",
     "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",
@@ -60,7 +60,7 @@
         "raw": 0.003
       }
     },
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "netlist_sha256": "a5a00426e6584b7a26c1c0161b20acbf0d2c10e458f2915605d8aad557ddf825",
     "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",
@@ -110,7 +110,7 @@
         "raw": 0.003
       }
     },
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "netlist_sha256": "d85e091fd2a757a70f1ccce00e4c323b94569a1b6c4223fbdf95e2498d7d2838",
     "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",
@@ -160,7 +160,7 @@
         "raw": 0.003
       }
     },
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "netlist_sha256": "df68353be8b26bfd06c85964d80726c14a08a2ad3d83a2875394ec6218d78148",
     "analysis": "tran 2e-5 6.000000000000001e-1 0 2e-5",

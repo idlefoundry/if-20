@@ -58,7 +58,7 @@ fn main() {
             )
     });
     slopes.truncate(8);
-    let result = json!({"machine":"omarchy","ngspice":"ngspice-47","source":"retained partial plot0.raw; no new transient",
+    let result = json!({"machine":"lab-linux","ngspice":"ngspice-47","source":"retained partial plot0.raw; no new transient",
         "case":Case::DrivenLowPass,"solver":LADDER[2],"requested_duration_seconds":DURATION,"reached_seconds":reached,
         "complete_study_run":false,"short_run_rejected":voice::validate_with_step(&plot,DURATION,2e-6).is_err(),
         "hold_capacitor_at_20_ms_volts":measurements::voltage_at(&plot,"keyboard_key_storage",voice::PREVIOUS_NOTE_HOLD).unwrap(),

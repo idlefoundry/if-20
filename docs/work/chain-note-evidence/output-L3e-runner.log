@@ -7,7 +7,7 @@ Traceback (most recent call last):
        ^^^^^^^
 AttributeError: 'list' object has no attribute 'get'
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "case": "output-L3e",
   "status": "completed",
   "command": [

@@ -312,7 +312,7 @@ fn run(
     record["options"] = json!(options);
     record["duration_seconds"] = json!(DURATION);
     record["cpu_limit_seconds"] = json!(CPU_LIMIT);
-    record["machine"] = json!("omarchy");
+    record["machine"] = json!("lab-linux");
     record["ngspice"] = json!(ng.version);
     record["wall_seconds"] = json!(start.elapsed().as_secs_f64());
     record["statistics"] = stats.clone();

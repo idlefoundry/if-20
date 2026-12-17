@@ -1,6 +1,6 @@
 # Exact dyadic replay experiment
 
-All new evidence is made on omarchy on 2026-11-04. The branch starts at
+All new evidence is made on the Linux workstation on 2026-11-04. The branch starts at
 `w/filter-time`, commit `50d427d`; main's D45 to D51 and the current brief were
 read before switching. Production circuit and solver code is unchanged.
 

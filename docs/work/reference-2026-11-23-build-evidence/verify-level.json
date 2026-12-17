@@ -1,7 +1,7 @@
 {
   "build": "ref",
   "law": "level",
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "rows": [
     {
       "pot": "VR13",

@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "ngspice": "ngspice-47",
   "stage": "before",
   "test": "htv_photocoupler_retained_light_and_memory_assumptions",

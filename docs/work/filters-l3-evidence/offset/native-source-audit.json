@@ -1,5 +1,5 @@
 {
-  "machine": "omarchy",
+  "machine": "lab-linux",
   "source_manifest": "docs/work/dyadic-grid-evidence/fixture.json",
   "source_manifest_sha256": "b3a0ca6192dc7c8af697dada36ef8bc6034510a5db3c4305576aae8c6e528929",
   "sources": [

@@ -22,7 +22,7 @@ its 1.3 us discharge).
    CV, trigger and portamento, the waveshapers, PW, PITCH, the scales and MASTER TUNE, as
    `docs/work/rt-vco-hi.md` describes, with its fidelity matrix and guarded figures.
 3. **The cost:** the whole pitch path within **0.6 us a 48 kHz sample**, worst block within 34 %,
-   paced under the exclusive lock at a low load; a listening comparison on the Tailscale page.
+   paced under the exclusive lock at a low load; a listening comparison on the local-network listening page.
 
 Stop if VCO 1's core cannot reach 0.1 cent with the map, after finding why; or by the stop rule.
 Count every attempt, the first included, in the three-experiment tally.

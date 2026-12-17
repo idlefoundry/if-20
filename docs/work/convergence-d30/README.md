@@ -55,7 +55,7 @@ The B and C decks differ from their earlier counterparts only in the
 HTV_PHOTO card, verified by comparing the complete decks with that one
 subcircuit removed. Both retain Gear order 2, default tolerances, 2 us
 maximum step, identical probes, controls and trims, a 120 CPU s limit and
-no kick, .ic or UIC. The runs were sequential on omarchy with ngspice 47,
+no kick, .ic or UIC. The runs were sequential on the Linux workstation with ngspice 47,
 at nice 19 under `ionice -c3`, through the kit's four slots and timing lock.
 The [B settings](voice-gates/B/settings.json), [B log](voice-gates/B/ngspice.log),
 [C settings](voice-gates/C/settings.json), [C log](voice-gates/C/ngspice.log)

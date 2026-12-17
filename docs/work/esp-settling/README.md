@@ -8,7 +8,7 @@ trace below. Selecting an isolated passing pair would conceal later drift.
 One 1150 Hz, 0.4 V peak converter trace extends the existing reviewed deck
 from 400 ms to two seconds, using the same ideal rails, printed C5, midpoint
 trims, panel settings, 25 C, default tolerances, Gear order 2 and 5 us maximum
-step. Omarchy runs ngspice 47 through the pinned `plugin-kit-spice`; its four
+step. The Linux workstation runs ngspice 47 through the pinned `plugin-kit-spice`; its four
 shared slots and timing lock are unchanged. The process has a 600 CPU-second
 limit. It completes normally, and the ESP log, finite vectors, rails, saved
 steps and full endpoint pass the existing validators.

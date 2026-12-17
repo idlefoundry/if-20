@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Stage only this project's listening page. Tailscale Serve owns the stable URL.
+# Stage only this project's listening page. The local HTTPS server owns the stable URL.
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
 output=${MS20_LISTENING_ROOT:-"$HOME/.local/share/ms20-listening"}

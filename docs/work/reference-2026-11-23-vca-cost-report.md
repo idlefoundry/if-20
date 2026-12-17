@@ -1,7 +1,7 @@
 # Report: one optimisation pass on the joined low-pass and KLM-307 VCA (`w/reference-2026-11-23-build`)
 
 Worker report for `docs/work/reference-2026-11-23-vca-cost.md`. Code in
-`crates/ms20/src/hi/rev1.rs` and `crates/ms20/examples/filters_hi2.rs`. Machine: omarchy
+`crates/ms20/src/hi/rev1.rs` and `crates/ms20/examples/filters_hi2.rs`. Machine: lab-linux
 (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, every run at nice 19 under `ionice -c3`.
 
 ## 1. Baseline profile
@@ -62,7 +62,7 @@ cheaper VCA) and was verified on its own:
 
 ## 4. Final cost against target
 
-Paced back-to-back in a single session under `~/.cache/daw-timing.lock` on omarchy (`uptime`
+Paced back-to-back in a single session under `~/.cache/daw-timing.lock` on the Linux workstation (`uptime`
 load 9.70 -> 6.02), HI at 48 kHz, 5 runs of 2 s per case, least of five (`capped = 0` in every
 run):
 
@@ -90,7 +90,7 @@ No fallback needed: every target figure is met or beaten at full fidelity.
 
 ## 5. Checks
 
-- **Machine:** omarchy (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, nice 19 under
+- **Machine:** Linux workstation (AMD Ryzen 7 7800X3D), ngspice 47 through the slots, nice 19 under
   `ionice -c3`.
 - **Tested commit:** `4610305` (this commit adds only `docs/work/reference-2026-11-23-vca-cost-report.md`).
 - **`cargo fmt --all -- --check`:** passed.

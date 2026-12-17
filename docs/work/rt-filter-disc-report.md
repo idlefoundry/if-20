@@ -1,5 +1,5 @@
 No discretisation measured keeps every guarded figure at twice the rate at 2 us a sample, so HI's filters run at 2x with the trapezoidal rule and its measured distances (D112).
-Branch w/rt-filter-disc from origin/w/realtime (9925e48), this worker's checkout on omarchy; nothing pushed or merged.
+Branch w/rt-filter-disc from origin/w/realtime (9925e48), this worker's checkout on the Linux workstation; nothing pushed or merged.
 
 The decisive figure: the trapezoidal rule at 2x already costs 2.37 us a sample at LP 7 PEAK 7 (2.17 before resampling), over the gate.
 Every candidate does at least its work a step, and the default panel costs 1.85 us there.

@@ -1,7 +1,7 @@
 [
   {
     "case": "vco1-saw-reference",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "deck_sha256": "032c9707372a07e5195bc79a85b9c2281e83dd26733f52cfbe6a666e449e43a4",
     "analysis": "tran 1u 600m 590m 1u",
@@ -18,7 +18,7 @@
   },
   {
     "case": "drawn",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "deck_sha256": "8d31cfe21c8c32b9dc21ee85656dfcc4b6ebb3003ea36447f137d7d652df9029",
     "analysis": "tran 1u 600m 590m 1u",
@@ -43,7 +43,7 @@
   },
   {
     "case": "sheet-reset",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "deck_sha256": "378cd058f6c795bec03530325e5e3d8a2e0d73742da5dc242ba4f0adad319d38",
     "analysis": "tran 1u 600m 590m 1u",
@@ -68,7 +68,7 @@
   },
   {
     "case": "zero-timing-resistance",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "deck_sha256": "82d8d0e1ee582ea00706aa3bdf11531af4ac7b7e7dcde387d08e573839e565b3",
     "analysis": "tran 1u 600m 590m 1u",
@@ -93,7 +93,7 @@
   },
   {
     "case": "tight-charge",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "deck_sha256": "9df3f896b9b46b19d730ea8b16dc6aa4b604faa0ccebd3ff145f8e06f4ec7162",
     "analysis": "tran 1u 600m 590m 1u",
@@ -118,7 +118,7 @@
   },
   {
     "case": "combination",
-    "machine": "omarchy",
+    "machine": "lab-linux",
     "ngspice": "ngspice-47",
     "deck_sha256": "2eb809dd8506a602e83fc9efc74819491ccb6680c74051ed472e6391caefb98b",
     "analysis": "tran 1u 600m 590m 1u",
