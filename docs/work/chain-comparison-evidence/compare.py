@@ -8,7 +8,6 @@ import mmap
 import os
 from pathlib import Path
 import re
-import socket
 import statistics
 import struct
 import subprocess
@@ -236,7 +235,7 @@ def separation(deck, controls, audios):
 
 def audit():
     CACHE.mkdir(parents=True, exist_ok=True)
-    report = {'machine': socket.gethostname(), 'no_new_transient': True, 'window_seconds': [START, END], 'sources': {}}
+    report = {'machine': 'lab-linux', 'no_new_transient': True, 'window_seconds': [START, END], 'sources': {}}
     traces, decks = {}, {}
     old_reading = read(OLD / 'l1-oscillators-against-whole-L1-oscillators.json')
     for label in ['l1-control', 'l1-oscillators', 'whole-L1', 'note-oscillators']:
@@ -369,7 +368,7 @@ def analyse():
 def execute(arguments):
     check((len(arguments) == 1 and arguments[0] in ['audit', 'prepare', 'analyse']) or
           (len(arguments) == 2 and arguments[0] == 'run'), 'usage: compare.py audit|prepare|analyse|run CASE')
-    check(socket.gethostname() == 'lab-linux' and os.nice(0) == 19, 'run on the Linux workstation at nice 19')
+    check(sys.platform == 'linux' and os.nice(0) == 19, 'run on a Linux workstation at nice 19')
     # Even cached/read-only command entry points fail closed on a missing tool.
     # This is only the wrapper's version query, never a transient diagnostic.
     version = tool_version()

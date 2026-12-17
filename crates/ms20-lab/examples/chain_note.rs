@@ -1,5 +1,5 @@
 //! Bounded D56 continuation: exact prepared decks, metered runs, native checks.
-use ms20_lab::{audio, block_chain as chain, convergence, measurements, note, power, voice};
+use ms20_lab::{audio, block_chain as chain, convergence, measurements, note, voice};
 use plugin_kit_spice::Ngspice;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -88,7 +88,7 @@ fn artifact(root: &Path, label: &str) -> Result<(chain::Run, Value), String> {
     let fixture = read(&root.join(format!("{label}-fixture.json")))?;
     let record = read(&root.join(format!("{label}.json")))?;
     let work = root.join("cache").join(label);
-    if record["status"] != "completed" || record["machine"] != power::machine() {
+    if record["status"] != "completed" || record["machine"] != "lab-linux" {
         return Err("incomplete or foreign artifact".into());
     }
     for (file, key) in [
@@ -254,7 +254,7 @@ fn prepare(out: &Path, label: &str, spec: &Value) -> Result<(), String> {
     let inputs = body.find("v_replay_").map_or("", |start| {
         &body[start..body.rfind(".save ").expect("saved vectors")]
     });
-    let identity = json!({"deck_sha256":hash(deck.as_bytes()),"inputs_sha256":hash(inputs.as_bytes()),"native_sources":provenance.iter().map(|p|&p["raw_sha256"]).collect::<Vec<_>>(),"machine":power::machine(),"ngspice":tool()?.version});
+    let identity = json!({"deck_sha256":hash(deck.as_bytes()),"inputs_sha256":hash(inputs.as_bytes()),"native_sources":provenance.iter().map(|p|&p["raw_sha256"]).collect::<Vec<_>>(),"machine":"lab-linux","ngspice":tool()?.version});
     let key = hash(identity.to_string().as_bytes());
     let hashed = out.join("cache").join("by-hash").join(&key);
     let mut reused = None;
@@ -293,7 +293,7 @@ fn prepare(out: &Path, label: &str, spec: &Value) -> Result<(), String> {
         return Err("cached executable deck differs".into());
     }
     let written_saved = saved_nodes(&deck)?;
-    let mut fixture = json!({"machine":power::machine(),"ngspice":tool()?.version,"group":group,"setup":setup,"solver":solver,"duration_seconds":duration,"maximum_step_seconds":step,"saved_variables":written_saved.len()+1,"saved_nodes":written_saved,"whole_voice":whole,"control_hz":control_hz,"audio_hz":audio_hz,"control_offset_seconds":OFFSET,"has_audio_and_control":minimum.is_some(),"minimum_written_control_audio_separation_seconds":minimum,"executable_deck_sha256":hash(deck.as_bytes()),"body_sha256":hash(body.as_bytes()),"sources":provenance,"spec":spec,"source_commit":std::env::var("CHAIN_NOTE_COMMIT").ok()});
+    let mut fixture = json!({"machine":"lab-linux","ngspice":tool()?.version,"group":group,"setup":setup,"solver":solver,"duration_seconds":duration,"maximum_step_seconds":step,"saved_variables":written_saved.len()+1,"saved_nodes":written_saved,"whole_voice":whole,"control_hz":control_hz,"audio_hz":audio_hz,"control_offset_seconds":OFFSET,"has_audio_and_control":minimum.is_some(),"minimum_written_control_audio_separation_seconds":minimum,"executable_deck_sha256":hash(deck.as_bytes()),"body_sha256":hash(body.as_bytes()),"sources":provenance,"spec":spec,"source_commit":std::env::var("CHAIN_NOTE_COMMIT").ok()});
     fixture["cache_identity"] = identity;
     fixture["cache_key"] = json!(key);
     note::write_json(&out.join(format!("{label}-fixture.json")), &fixture)?;
@@ -410,7 +410,7 @@ fn compare(
     }
     note::write_json(
         &root.join(format!("{first}-against-{second}-{}.json", group.id())),
-        &json!({"first":first,"second":second,"other_root":other,"group":group,"outputs":outputs,"passes":passes,"first_deck_sha256":fa["executable_deck_sha256"],"second_deck_sha256":fb["executable_deck_sha256"],"machine":power::machine(),"steady_window_seconds":[spectral_setup.key_on_seconds+0.06,spectral_setup.key_on_seconds+spectral_setup.key_duration_seconds-0.005],"harmonic_cycles":20,"residual_window":"The complete stated steady window, with DC removed and primary period aligned.","native_generator_key_off_seconds":setup.key_on_seconds+setup.key_duration_seconds}),
+        &json!({"first":first,"second":second,"other_root":other,"group":group,"outputs":outputs,"passes":passes,"first_deck_sha256":fa["executable_deck_sha256"],"second_deck_sha256":fb["executable_deck_sha256"],"machine":"lab-linux","steady_window_seconds":[spectral_setup.key_on_seconds+0.06,spectral_setup.key_on_seconds+spectral_setup.key_duration_seconds-0.005],"harmonic_cycles":20,"residual_window":"The complete stated steady window, with DC removed and primary period aligned.","native_generator_key_off_seconds":setup.key_on_seconds+setup.key_duration_seconds}),
     )
 }
 fn measurement_setup(setup: &voice::Setup) -> Result<voice::Setup, String> {

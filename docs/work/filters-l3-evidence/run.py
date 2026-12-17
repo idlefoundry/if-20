@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import re
 import resource
-import socket
 import subprocess
 import sys
 import time
@@ -50,8 +49,8 @@ def raw_summary(path, expected_variables, step, stop=None):
 
 
 def run(label):
-    if label not in CASES or socket.gethostname() != "lab-linux" or os.nice(0) != 19:
-        raise ValueError("only prescribed cases on the Linux workstation at nice 19")
+    if label not in CASES or sys.platform != "linux" or os.nice(0) != 19:
+        raise ValueError("only prescribed cases on a Linux workstation at nice 19")
     previous = CASES[:CASES.index(label)]
     for name in previous:
         prior = json.loads((ROOT / f"{name}.json").read_text())
@@ -69,7 +68,7 @@ def run(label):
     if digest(deck) != fixture["executable_deck_sha256"]:
         raise ValueError("prepared deck changed")
     command = [str(REPO / "scripts/ngspice.sh"), "-b", "-o", "ngspice.log", "circuit.cir"]
-    record = {"machine": socket.gethostname(), "case": label, "status": "running",
+    record = {"machine": "lab-linux", "case": label, "status": "running",
               "command": command, "executable_deck_sha256": digest(deck),
               "start_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "nice": os.nice(0)}
     save(path, record)

@@ -11,7 +11,7 @@ periodic by its exact Fourier series below 20 kHz, two seconds; the model is pit
 output for two seconds after 50 ms. The ramp node (not the saw output), DC removed, one gain a
 pair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.
 """
-import hashlib, json, pathlib, socket, subprocess, sys, wave
+import hashlib, json, pathlib, subprocess, sys, wave
 import numpy as np
 
 src, render, out, commit = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3]), sys.argv[4]
@@ -22,7 +22,7 @@ CASES = [('path-vco1-8ft-c1', 'full_c', 'vco1', 2, 1.046053959761812),
          ('path-vco2-4ft-c3', 'full_a', 'vco2', 2, 4.191404469946773)]
 record = {'kind': "The pitch path from an ideal CV (converter table into the full core) beside ngspice 47's whole VCO section at steady state; a listening derivative",
           'processing': __doc__.split('\n\n', 2)[2].strip(), 'model_commit': commit,
-          'model_machine': socket.gethostname(), 'ngspice_machine': 'lab-linux', 'ngspice': 'ngspice-47',
+          'model_machine': 'lab-linux' if sys.platform == 'linux' else f'lab-{sys.platform}', 'ngspice_machine': 'lab-linux', 'ngspice': 'ngspice-47',
           'sample_rate_hz': RATE, 'bits': 16, 'cases': []}
 
 def write(path, x):

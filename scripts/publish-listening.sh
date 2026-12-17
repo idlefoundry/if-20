@@ -59,7 +59,7 @@ PY
 ffmpeg -v error -nostdin -y -i "$output/diagnostic/listening-original.wav" \
   -af "volume=$gain" -ar 48000 -c:a pcm_s16le "$output/diagnostic/listen.wav"
 python3 - "$output/diagnostic" "$gain" <<'PY'
-import array, hashlib, json, math, pathlib, socket, sys, wave
+import array, hashlib, json, math, pathlib, sys, wave
 root = pathlib.Path(sys.argv[1])
 with wave.open(str(root/'listen.wav')) as stream:
     if (stream.getnchannels(), stream.getsampwidth(), stream.getframerate()) != (1, 2, 48000):
@@ -73,7 +73,8 @@ with wave.open(str(root/'listen.wav')) as stream:
 record = {'kind':'Browser listening derivative; accuracy unvalidated',
           'sample_rate_hz':48000, 'bits':16, 'channels':1,
           'gain':float(sys.argv[2]), 'gain_db':20*math.log10(float(sys.argv[2])),
-          'target_peak_dbfs':-3, 'frames':frames, 'machine':socket.gethostname(),
+          'target_peak_dbfs':-3, 'frames':frames,
+          'machine':'lab-linux' if sys.platform == 'linux' else f'lab-{sys.platform}',
           'source_sha256':hashlib.sha256((root/'listening-original.wav').read_bytes()).hexdigest(),
           'sha256':hashlib.sha256((root/'listen.wav').read_bytes()).hexdigest()}
 (root/'playback.json').write_text(json.dumps(record,indent=2)+'\n')

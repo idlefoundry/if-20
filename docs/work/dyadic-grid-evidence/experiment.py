@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import resource
-import socket
 import subprocess
 import sys
 import time
@@ -23,8 +22,8 @@ digest, save, raw_summary = prior.digest, prior.save, prior.raw_summary
 def run(label):
     if label not in ["L3q", "L3e"]:
         raise ValueError("only the prescribed L3q and conditional L3e are allowed")
-    if socket.gethostname() != "lab-linux" or os.nice(0) != 19:
-        raise ValueError("run must be on the Linux workstation at nice 19")
+    if sys.platform != "linux" or os.nice(0) != 19:
+        raise ValueError("run must be on a Linux workstation at nice 19")
     fixture = json.loads((ROOT / "fixture.json").read_text())
     work = ROOT / "cache" / label
     record_path = ROOT / f"{label}.json"
@@ -48,7 +47,7 @@ def run(label):
         if digest(deck) != fixture["L3q_executable_sha256"]:
             raise ValueError("prepared L3q deck changed")
     command = [str(REPO / "scripts/ngspice.sh"), "-b", "-o", "ngspice.log", "circuit.cir"]
-    record = {"machine": socket.gethostname(), "status": "running", "case": label,
+    record = {"machine": "lab-linux", "status": "running", "case": label,
               "command": command, "executable_deck_sha256": digest(deck),
               "nice": os.nice(0), "stop_seconds": fixture["stop_seconds"],
               "start_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}

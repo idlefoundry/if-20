@@ -145,7 +145,7 @@ class ComparisonTests(unittest.TestCase):
                 study.tool_version()
 
     def test_every_command_including_read_only_modes_requires_the_tool_before_cache_access(self):
-        with patch.object(study.socket, 'gethostname', return_value='lab-linux'), \
+        with patch.object(study.sys, 'platform', 'linux'), \
              patch.object(study.os, 'nice', return_value=19), \
              patch.object(study, 'tool_version', side_effect=FileNotFoundError('ngspice')), \
              patch.object(study, 'artifact') as cache:

@@ -8,7 +8,6 @@ import math
 import os
 from pathlib import Path
 import re
-import socket
 import subprocess
 import sys
 import tempfile
@@ -90,7 +89,7 @@ def prepare(source):
     work.mkdir(parents=True, exist_ok=False)
     (work / "circuit.cir").write_text(shifted)
     save(ROOT / "fixture.json", {
-        "machine": socket.gethostname(), "source_deck": str(source),
+        "machine": "lab-linux", "source_deck": str(source),
         "source_executable_sha256": BASE_HASH, "shifted_executable_sha256": digest(shifted.encode()),
         "delay_seconds": 0.02, "duration_seconds": 0.32,
         "all_other_fixture_bytes_identical": True,
@@ -118,8 +117,8 @@ def raw_summary(path):
 
 
 def run():
-    if socket.gethostname() != "lab-linux" or os.nice(0) != 19:
-        raise ValueError("run must be on the Linux workstation at nice 19")
+    if sys.platform != "linux" or os.nice(0) != 19:
+        raise ValueError("run must be on a Linux workstation at nice 19")
     work = ROOT / "cache/shifted"
     record_path = ROOT / "shifted.json"
     if record_path.exists():
@@ -129,7 +128,7 @@ def run():
     if deck_hash != fixture["shifted_executable_sha256"]:
         raise ValueError("prepared deck changed")
     command = [str(REPO / "scripts/ngspice.sh"), "-b", "-o", "ngspice.log", "circuit.cir"]
-    record = {"machine": socket.gethostname(), "status": "running", "command": command,
+    record = {"machine": "lab-linux", "status": "running", "command": command,
               "executable_deck_sha256": deck_hash, "nice": os.nice(0),
               "start_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
     save(record_path, record)

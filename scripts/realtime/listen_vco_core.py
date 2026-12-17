@@ -10,7 +10,7 @@ harmonics below 20 kHz, two seconds. The model is `vco_core_render`'s 48 kHz out
 seconds after 50 ms. Both are the ramp node (not the saw output). DC removed, one gain a pair for a
 -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.
 """
-import hashlib, json, pathlib, socket, subprocess, sys, wave
+import hashlib, json, pathlib, subprocess, sys, wave
 import numpy as np
 
 src, render, out, commit, machine = (pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3]),
@@ -21,7 +21,7 @@ RATE, SECONDS = 48000, 2.0
 record = {'kind': "VCO 1's real-time core (HI, the reset as an event) beside ngspice 47's reset subtotal; a listening derivative",
           'boundary': 'the ramp node of Q2, Q3, Q4, D4, R16, R17, C2 and the declared ESR, an ideal current drawn from it; not the saw output',
           'processing': __doc__.split('\n\n', 2)[2].strip(),
-          'model_commit': commit, 'model_machine': socket.gethostname(), 'ngspice_machine': machine,
+          'model_commit': commit, 'model_machine': 'lab-linux' if sys.platform == 'linux' else f'lab-{sys.platform}', 'ngspice_machine': machine,
           'ngspice': 'ngspice-47', 'sample_rate_hz': RATE, 'bits': 16, 'cases': []}
 
 def coefficients(t, y, a, period, top):

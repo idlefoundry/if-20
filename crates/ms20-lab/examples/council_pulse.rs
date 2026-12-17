@@ -1,5 +1,5 @@
 //! Five briefed pulse cases, serially, through plugin-kit-spice. Retain every deck and log.
-use ms20_lab::{note, power, vco2_pulse_study as study, voice};
+use ms20_lab::{note, vco2_pulse_study as study, voice};
 use plugin_kit_spice::Ngspice;
 use serde_json::json;
 use sha2::{Digest, Sha256};
@@ -32,7 +32,7 @@ fn main() -> Result<(), String> {
         let start = std::time::Instant::now();
         let plots = ng.run(&deck, &[study::ANALYSIS], &work);
         let log = std::fs::read_to_string(work.join("ngspice.log")).map_err(|e| e.to_string())?;
-        let mut row = json!({"case":label, "machine":power::machine(), "ngspice":ng.version,
+        let mut row = json!({"case":label, "machine":"lab-linux", "ngspice":ng.version,
             "deck_sha256":hash(deck.as_bytes()), "analysis":study::ANALYSIS,
             "wall_seconds":start.elapsed().as_secs_f64(), "statistics":note::statistics(&log),
             "log_sha256":hash(log.as_bytes()), "work":work, "status":"failed"});

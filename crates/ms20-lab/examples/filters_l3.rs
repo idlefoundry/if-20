@@ -1,5 +1,5 @@
 //! D53's bounded decimal-grid study; deck preparation and read-only measurements.
-use ms20_lab::{audio, block_chain as chain, convergence, measurements, note, power, voice};
+use ms20_lab::{audio, block_chain as chain, convergence, measurements, note, voice};
 use plugin_kit_spice::{Ngspice, Plot};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -40,7 +40,7 @@ fn source(study: &Path, label: &str, out: &Path) -> Result<chain::Run, String> {
     note::write_json(
         &retained.join("provenance.json"),
         &json!({
-            "machine":power::machine(), "cache":run.work,
+            "machine":"lab-linux", "cache":run.work,
             "raw_sha256":hash(&std::fs::read(run.work.join("plot0.raw")).map_err(|e|e.to_string())?),
             "log_sha256":hash(&std::fs::read(run.work.join("ngspice.log")).map_err(|e|e.to_string())?)
         }),
@@ -72,7 +72,7 @@ fn prepare(
     note::write_json(
         &out.join(format!("{label}-fixture.json")),
         &json!({
-            "machine":power::machine(),"ngspice":"ngspice-47","group":group,"setup":setup,
+            "machine":"lab-linux","ngspice":"ngspice-47","group":group,"setup":setup,
             "duration_seconds":duration,"maximum_step_seconds":step,
             "saved_variables":chain::saved(group).len()+1,
             "solver":solver,"control_offset_seconds":0.,

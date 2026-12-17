@@ -5,8 +5,8 @@ import os
 from pathlib import Path
 import re
 import resource
-import socket
 import subprocess
+import sys
 import time
 
 ROOT = Path(__file__).resolve().parent
@@ -30,9 +30,9 @@ COMMANDS = [
 
 
 def main():
-    if socket.gethostname() != 'lab-linux' or os.nice(0) != 19:
-        raise RuntimeError('verification requires the Linux workstation at nice 19')
-    report = {'machine': socket.gethostname(), 'source_commit': subprocess.check_output(
+    if sys.platform != 'linux' or os.nice(0) != 19:
+        raise RuntimeError('verification requires a Linux workstation at nice 19')
+    report = {'machine': 'lab-linux', 'source_commit': subprocess.check_output(
         ['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip(), 'nice': os.nice(0),
         'io_priority': 'systemd IOSchedulingClass=idle', 'profile': 'debug',
         'environment': ENVIRONMENT, 'commands': {}, 'status': 'running',

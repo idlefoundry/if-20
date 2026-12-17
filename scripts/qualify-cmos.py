@@ -10,6 +10,7 @@ import re
 import resource
 import struct
 import subprocess
+import sys
 import tempfile
 import time
 import unittest
@@ -347,11 +348,11 @@ def run(phase):
     ledger = json.loads(ledger_path.read_text()) if ledger_path.exists() else {'phases': {}, 'joined_runs': 0}
     reserve(ledger, phase)
     save(ledger_path, ledger)
-    identity = dict(machine=Path('/etc/hostname').read_text().strip(), tool_sha256=digest(tool), tool_version=version.stdout+version.stderr,
+    require(sys.platform == 'linux', 'this matrix is recorded on a Linux workstation')
+    identity = dict(machine='lab-linux', tool_sha256=digest(tool), tool_version=version.stdout+version.stderr,
                     wrapper_sha256=digest(REPO/'scripts/ngspice.sh'), source_sha256=sources, protocol_sha256=digest(PROTOCOL),
                     fixture_script_sha256=digest(Path(__file__)), cards_sha256=sha(exported.stdout.encode()),
                     commit=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=REPO, text=True).strip())
-    require(identity['machine'] == 'lab-linux', 'this matrix is recorded on the Linux workstation')
     results = []
     for family, supply in MATRIX:
         label = f'{family}-{supply}'

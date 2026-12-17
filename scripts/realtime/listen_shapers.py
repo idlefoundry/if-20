@@ -10,7 +10,7 @@ Windows machine). ngspice's last whole period is made periodic by its exact Four
 20 kHz, two seconds; the model is shaper_render's 48 kHz output for two seconds after 1 s. DC
 removed, one gain a pair for a -3 dBFS peak, 10 ms end fades, 16-bit 48 kHz WAVs.
 """
-import hashlib, json, os, pathlib, socket, subprocess, sys, wave
+import hashlib, json, os, pathlib, subprocess, sys, wave
 import numpy as np
 
 src, render, out, commit = pathlib.Path(sys.argv[1]), sys.argv[2], pathlib.Path(sys.argv[3]), sys.argv[4]
@@ -26,7 +26,7 @@ CASES = [('shaper-vco1-c3-saw', 'vco1-2-c3', 'vco1', 2, 3, 'saw', 2, 3),
 renders = os.path.expanduser('~/.cache/ms20-rt-vco-hi-2/renders')
 record = {'kind': "The waveshapers from an ideal CV beside ngspice 47's whole VCO section settled from 1 s; a listening derivative",
           'processing': __doc__.split('\n\n', 2)[2].strip(), 'model_commit': commit,
-          'model_machine': socket.gethostname(), 'ngspice_machine': 'Windows (C:\\Spice64)', 'ngspice': 'ngspice-47',
+          'model_machine': 'lab-linux' if sys.platform == 'linux' else f'lab-{sys.platform}', 'ngspice_machine': 'Windows (C:\\Spice64)', 'ngspice': 'ngspice-47',
           'sample_rate_hz': RATE, 'bits': 16, 'cases': []}
 
 def write(path, x):

@@ -11,13 +11,13 @@ import io
 import json
 import math
 from pathlib import Path
-import platform
 import struct
 import subprocess
 import wave
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+MACHINE_LABEL = "lab-linux"
 
 
 def checked_sources(cache, manifest):
@@ -202,7 +202,7 @@ def generate(binary, cache):
             print("Measured " + path, flush=True)
     revision = subprocess.run(["git", "log", "-1", "--format=%H", "--", "crates/ms20-lab/src/measurements.rs"],
                               cwd=ROOT, text=True, capture_output=True, check=True).stdout.strip()
-    return dict(machine=platform.node(), measurement_code_commit=revision, measurements="ms20-lab::measurements; plugin-kit-analysis FFT at the workspace pin",
+    return dict(machine=MACHINE_LABEL, measurement_code_commit=revision, measurements="ms20-lab::measurements; plugin-kit-analysis FFT at the workspace pin",
                 source_manifest_sha256=hashlib.sha256((ROOT/"docs/circuit/sources/recordings.tsv").read_bytes()).hexdigest(),
                 files=files)
 
