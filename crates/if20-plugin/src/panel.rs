@@ -2144,8 +2144,10 @@ impl PanelRenderer {
                 | ((ap.steps as u32) << 16)
                 | ((ap.octaves as u32) << 22),
         );
-        mix_u32(&mut arp_sig, (ap.gate * 1000.0).round() as u32);
-        mix_u32(&mut arp_sig, (ap.swing * 1000.0).round() as u32);
+        // Exact bits (with -0.0 as 0.0): a quantized key misses a turn across a readout's
+        // rounding boundary and keeps a stale still layer.
+        mix_u32(&mut arp_sig, (ap.gate + 0.0).to_bits());
+        mix_u32(&mut arp_sig, (ap.swing + 0.0).to_bits());
         let aseq = drawer_in.arp_sequence;
         mix_u32(&mut arp_sig, (aseq.running as u32) | (aseq.total << 1));
         mix_u32(

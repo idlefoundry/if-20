@@ -498,3 +498,73 @@ fn a_running_arp_frame_over_the_kept_still_layer_is_the_whole_frame_byte_for_byt
         assert!(narrow >= 28, "{}: {narrow} narrow frames", theme.id);
     }
 }
+
+/// Gate and swing key the kept still layer by their exact values: a turn across a readout's
+/// rounding boundary (`10.4999 %` to `10.5001 %`) while the playhead moves paints the
+/// drawer whole again, so the frame and its window stay the whole frame byte for byte.
+#[test]
+fn gate_and_swing_across_a_rounding_boundary_repaint_the_kept_still_layer() {
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let get = |id: &str| params.normalized_by_id(id);
+    let mut keys = arp_contour::KeySet::default();
+    for n in [48u8, 55, 60, 63, 67] {
+        keys.0[usize::from(n / 64)] |= 1 << (n % 64);
+    }
+    let base = *fx.input().arp_params;
+    let turns = [
+        (10.4999f32, 65.4999f32),
+        (10.5001, 65.4999),
+        (10.5001, 65.5001),
+        (10.4999, 65.5001),
+        (10.4999, 65.4999),
+    ];
+    for theme in wave4::THEMES {
+        let mut kept = PanelRenderer::new();
+        let mut whole = PanelRenderer::new();
+        for p in [&mut kept, &mut whole] {
+            p.set_theme(theme.id);
+            frozen(p);
+            p.open_drawer(ActiveDrawer::Arp);
+        }
+        let (fw, fh) = (kept.frame.width(), kept.active_h());
+        let w = 1920u32;
+        let h = (fh * w + 1920) / 3840;
+        let mut window = vec![0u32; (w * h) as usize];
+        let (mut dirty, mut damage) = (Vec::new(), Vec::new());
+        let mut differing = 0usize;
+        for tick in 0..20u32 {
+            let (swing, gate) = turns[(tick as usize / 2) % turns.len()];
+            let mut on = base;
+            on.on = true;
+            on.swing = swing;
+            on.gate = gate;
+            let mut input = fx.input();
+            input.arp_params = &on;
+            input.arp_sequence.keys = keys;
+            input.arp_sequence.down = keys;
+            input.arp_sequence.running = true;
+            input.arp_sequence.total = 8;
+            input.arp_sequence.step = Some(tick % 8);
+            kept.render_dirty_into(get, false, LedLevels::default(), &input, &mut dirty);
+            kept.blit_dirty_into(&dirty, &mut window, w, h, &mut damage);
+            whole.render(get, false, LedLevels::default(), &input);
+            let at = |p: &PanelRenderer| p.frame.data()[..(fw * fh * 4) as usize].to_vec();
+            let (a, b) = (at(&kept), at(&whole));
+            differing += a.iter().zip(&b).filter(|(x, y)| x != y).count();
+            let mut full = vec![0u32; (w * h) as usize];
+            whole.blit_dirty_into(&[[0, 0, fw, fh]], &mut full, w, h, &mut damage);
+            let off = window.iter().zip(&full).filter(|(x, y)| x != y).count();
+            assert_eq!(
+                off, 0,
+                "{} tick {tick} swing {swing} gate {gate}: {off} pixels differ at {w} px",
+                theme.id
+            );
+        }
+        assert_eq!(
+            differing, 0,
+            "{}: {differing} differing RGBA bytes",
+            theme.id
+        );
+    }
+}
