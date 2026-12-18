@@ -2798,7 +2798,7 @@ impl Envelope {
                         h = (h * 0.25).max(H_MIN);
                         continue;
                     }
-                    Err(e) => return Err(capped_message(e, h, out.vca, &self.comp)),
+                    Err(e) => return Err(e),
                 };
                 let err = self.step_error(&s, h);
                 let mid = 0.5 * (self.comp.ag + ag);
@@ -3588,7 +3588,9 @@ fn input_pin(
     Err("IC23.e input solve stopped at its cap".into())
 }
 
-/// `window_try`, its Newton cap named.
+/// `window_try`. A Newton cap stays its empty error at every step size: the voice runs on
+/// the audio thread, where naming the cap in a formatted message would allocate (a fast
+/// arpeggio's short gates reach the cap at `H_MIN`).
 #[allow(clippy::too_many_arguments)]
 fn window_step(
     d: &Data,
@@ -3599,19 +3601,7 @@ fn window_step(
     h: f64,
     vca: f64,
 ) -> Result<([f64; 4], f64, f64), String> {
-    window_try(d, comp, dg0, dg, c, h, vca).map_err(|e| capped_message(e, h, vca, comp))
-}
-
-/// A Newton cap's message (the empty error `window_try` gives for it), or `e` itself.
-fn capped_message(e: String, h: f64, vca: f64, comp: &Comparator) -> String {
-    if e.is_empty() {
-        format!(
-            "EG2 comparator Newton stopped at its cap: h {h:e}, vca {vca}, from {:?}",
-            comp.s
-        )
-    } else {
-        e
-    }
+    window_try(d, comp, dg0, dg, c, h, vca)
 }
 
 /// One implicit (variable-step BDF2, backward Euler after a discontinuity) step of C41,
