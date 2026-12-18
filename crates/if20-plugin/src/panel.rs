@@ -372,6 +372,8 @@ pub struct PanelRenderer {
     prev_down: arp_contour::KeySet,
     prev_arp_hover: Option<ArpHover>,
     prev_arp_point: Option<i64>,
+    /// The arpeggiator was playing at the last frame (its tab's glow behind other drawers).
+    prev_arp_running: bool,
     prev_lfo_drag: Option<(usize, [i32; 2])>,
     prev_lfo_popup: Option<LfoModTarget>,
     prev_lfo_popup_hover: Option<PopupHit>,
@@ -1184,6 +1186,7 @@ impl PanelRenderer {
             prev_down: arp_contour::KeySet::default(),
             prev_arp_hover: None,
             prev_arp_point: None,
+            prev_arp_running: false,
             prev_lfo_drag: None,
             prev_lfo_popup: None,
             prev_lfo_popup_hover: None,
@@ -1287,6 +1290,19 @@ impl PanelRenderer {
             anchor.r += 60.;
         }
         Some(anchor)
+    }
+
+    /// Opening a drawer from the rail: whatever floated over the old one (the preset
+    /// browser, its settings card, an LFO popup, a hover) closes, so the new drawer is the
+    /// only thing drawn and hit below the rail.
+    pub fn open_drawer(&mut self, drawer: ActiveDrawer) {
+        self.preset_menu_open = false;
+        self.settings_open = false;
+        self.preset_hover = None;
+        self.lfo_popup = None;
+        self.lfo_popup_hover = None;
+        self.active_drawer = drawer;
+        self.invalidate_all();
     }
 
     pub fn invalidate_all(&mut self) {
@@ -2275,6 +2291,10 @@ impl PanelRenderer {
             }
         }
 
+        let arp_running = aseq.running && drawer_in.arp_params.on;
+        if arp_running != self.prev_arp_running && !self.full_dirty {
+            dirty.push(self.preset_bar_rect());
+        }
         if std::mem::take(&mut self.star_changed) && !self.full_dirty {
             dirty.push(star_card::DAMAGE);
         }
@@ -2430,6 +2450,7 @@ impl PanelRenderer {
         self.prev_down = aseq.down;
         self.prev_arp_hover = arp_hover;
         self.prev_arp_point = self.arp_ui.point;
+        self.prev_arp_running = arp_running;
         self.prev_lfo_drag = cur_lfo_drag;
         self.prev_lfo_popup = self.lfo_popup;
         self.prev_lfo_popup_hover = self.lfo_popup_hover;
@@ -2979,6 +3000,7 @@ impl PanelRenderer {
                 midi_learn,
                 message: self.vfd_message.as_deref(),
                 accent: self.accent,
+                arp_running: aseq.running && drawer_in.arp_params.on,
             };
             if let Some(p) = &self.wave {
                 p.draw_rail(&mut self.frame, &self.output.manifest.bar, &view, sk);
@@ -4417,6 +4439,9 @@ mod theme_tests;
 
 #[cfg(test)]
 mod drawer_tests;
+
+#[cfg(test)]
+mod arp_drawer_tests;
 
 #[cfg(test)]
 mod tests {

@@ -26,6 +26,18 @@ pub struct ArpWellSpec {
     pub kind: String,
     #[serde(default)]
     pub unit: String,
+    /// Drawn as a rotary knob of the cabinet's own hardware, its value in a recessed
+    /// seven-segment readout beneath (`[l, t, r, b]`, panel-local).
+    #[serde(default)]
+    pub knob: Option<ArpKnobSpec>,
+}
+
+/// A rotary control: the knob's centre and radius, and the readout window under it.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct ArpKnobSpec {
+    pub pos: [f32; 2],
+    pub radius: f32,
+    pub readout: [f32; 4],
 }
 
 #[derive(Debug, Deserialize)]
@@ -47,7 +59,18 @@ pub struct ArpManifest {
     /// `w` / `h` above are already at this size). 1.0 when absent.
     #[serde(default)]
     pub button_scale: Option<f32>,
+    #[serde(default)]
     pub sprites: HashMap<String, SpriteMeta>,
+    /// The second lane of the cabinets' glass: the layer not being edited, shown live
+    /// beneath the plot. A press in it brings that layer up for editing.
+    #[serde(default)]
+    pub lane: Option<[f32; 4]>,
+    /// Engraved captions on the cabinets' plate: `(text, x, y)`, panel-local.
+    #[serde(default)]
+    pub legends: Vec<(String, f32, f32)>,
+    /// Vertical dividers between the cabinets' control groups: `x`.
+    #[serde(default)]
+    pub dividers: Vec<f32>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -62,6 +85,10 @@ pub enum ArpButton {
     Skip,
     Wait,
     Hold,
+    /// One-shot: ties and muted repeats become attacks again (`Repeats::Retrigger`).
+    Retrigger,
+    /// One-shot: every step of the loop plays a note (`Repeats::AllNotes`).
+    AllNotes,
 }
 
 impl ArpButton {
@@ -77,6 +104,8 @@ impl ArpButton {
             "skip" => ArpButton::Skip,
             "wait" => ArpButton::Wait,
             "hold" => ArpButton::Hold,
+            "retrigger" => ArpButton::Retrigger,
+            "all_notes" => ArpButton::AllNotes,
             _ => return None,
         })
     }
@@ -123,10 +152,17 @@ impl ArpWell {
     }
 }
 
+/// Each button's and well's place in a manifest's lists.
+type Indexes = (Vec<(ArpButton, usize)>, Vec<(ArpWell, usize)>);
+
 /// The arp tab's static plate and sprites. Coordinates are panel-local 4K pixels; the panel
 /// is drawn at [`ArpUiState::origin`].
 pub struct ArpPanelAssets {
+    /// The layout in use: the stock face's, or the animated cabinets' ([`Self::use_cabinet`]).
     pub manifest: ArpManifest,
+    /// The layout not in use.
+    spare: ArpManifest,
+    cabinet: bool,
     pub face: Pixmap,
     pub buttons: Vec<(ArpButton, usize)>,
     pub wells: Vec<(ArpWell, usize)>,
@@ -141,6 +177,7 @@ impl ArpPanelAssets {
     pub fn load() -> Self {
         let manifest: ArpManifest =
             serde_json::from_str(ARP_MANIFEST_JSON).expect("arp-manifest.json");
+        let spare: ArpManifest = serde_json::from_str(ARP_CABINET_JSON).expect("arp-cabinet.json");
         let face = Pixmap::decode_png(ARP_FACE_PNG).expect("arp-face-3d.png");
         let atlas = |sheet: &Pixmap, key: &str| {
             let m = &manifest.sprites[key];
@@ -155,20 +192,11 @@ impl ArpPanelAssets {
         };
         let (illum_btn, btn_anchor) = atlas(&crate::panel::atlas::button(), "illum_btn");
         let (illum_btn_sm, btn_sm_anchor) = atlas(&crate::panel::atlas::short(), "illum_btn_sm");
-        let buttons = manifest
-            .buttons
-            .iter()
-            .enumerate()
-            .filter_map(|(i, b)| ArpButton::from_id(&b.id).map(|k| (k, i)))
-            .collect();
-        let wells = manifest
-            .wells
-            .iter()
-            .enumerate()
-            .filter_map(|(i, w)| ArpWell::from_id(&w.id).map(|k| (k, i)))
-            .collect();
+        let (buttons, wells) = Self::index(&manifest);
         Self {
             manifest,
+            spare,
+            cabinet: false,
             face,
             buttons,
             wells,
@@ -177,6 +205,36 @@ impl ArpPanelAssets {
             btn_anchor,
             btn_sm_anchor,
         }
+    }
+
+    fn index(m: &ArpManifest) -> Indexes {
+        let buttons = m
+            .buttons
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| ArpButton::from_id(&b.id).map(|k| (k, i)))
+            .collect();
+        let wells = m
+            .wells
+            .iter()
+            .enumerate()
+            .filter_map(|(i, w)| ArpWell::from_id(&w.id).map(|k| (k, i)))
+            .collect();
+        (buttons, wells)
+    }
+
+    /// Lays the drawer out for an animated cabinet (`true`) or the stock face. The two
+    /// layouts share the drawer's 3840 x 900 footprint, so only hits and drawing change.
+    pub fn use_cabinet(&mut self, cabinet: bool) {
+        if self.cabinet != cabinet {
+            std::mem::swap(&mut self.manifest, &mut self.spare);
+            (self.buttons, self.wells) = Self::index(&self.manifest);
+            self.cabinet = cabinet;
+        }
+    }
+
+    pub fn cabinet(&self) -> bool {
+        self.cabinet
     }
 
     pub fn width(&self) -> u32 {

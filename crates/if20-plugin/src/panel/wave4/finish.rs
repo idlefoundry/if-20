@@ -233,6 +233,65 @@ impl Finish {
     }
 }
 
+/// A recessed window: a trim bezel lit from the upper left round a well of display glass.
+fn well(plate: &mut Pixmap, f: Finish, [l, t, r, b]: [f32; 4]) {
+    let rad = f.radius.min(10.);
+    fill_rrect(
+        plate,
+        l - 7.,
+        t - 7.,
+        r - l + 14.,
+        b - t + 14.,
+        rad + 5.,
+        paint(blend(f.trim, [255; 3], 0.18)),
+    );
+    fill_rrect(
+        plate,
+        l - 4.,
+        t - 4.,
+        r - l + 9.,
+        b - t + 9.,
+        rad + 3.,
+        paint(blend(f.trim, [0; 3], 0.45)),
+    );
+    fill_rrect(plate, l, t, r - l, b - t, rad, paint(f.glass));
+    // The lip's shadow falls on the glass from the upper left.
+    fill_rrect(
+        plate,
+        l,
+        t,
+        r - l,
+        4.,
+        rad.min(2.),
+        paint(blend(f.glass, [0; 3], 0.55)),
+    );
+    fill_rrect(
+        plate,
+        l,
+        t,
+        4.,
+        b - t,
+        rad.min(2.),
+        paint(blend(f.glass, [0; 3], 0.4)),
+    );
+}
+
+fn stroke_seg(plate: &mut Pixmap, a: [f32; 2], b: [f32; 2], width: f32, color: Color) {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let len = dx.hypot(dy).max(1e-3);
+    let (nx, ny) = (-dy / len * width * 0.5, dx / len * width * 0.5);
+    fill_poly_aa(
+        plate,
+        &[
+            [a[0] + nx, a[1] + ny],
+            [b[0] + nx, b[1] + ny],
+            [b[0] - nx, b[1] - ny],
+            [a[0] - nx, a[1] - ny],
+        ],
+        color,
+    );
+}
+
 impl Pack {
     /// Both extension plates are opaque RGB artwork spanning the frame width.
     pub(crate) fn restore_drawer(dst: &mut Pixmap, plate: &Pixmap, y: f32) {
@@ -241,17 +300,94 @@ impl Pack {
         dst.data_mut()[offset..offset + plate.data().len()].copy_from_slice(plate.data());
     }
 
+    /// The ARP drawer's fixed plate in this cabinet's own hardware: its enamel and stiles,
+    /// the screwed rails of the KEYS drawer, engraved captions and knob scales, recessed
+    /// readout windows and the smoked contour glass. Composed once per open cabinet.
     pub(crate) fn arp_plate(&self, assets: &crate::arp::ArpPanelAssets) -> &Pixmap {
         self.arp.get_or_init(|| {
-            let mut face = self.finish.plate_art(&assets.face);
-            crate::arp::draw_glass(
-                &mut face,
-                assets.manifest.plot,
-                assets.face.width() as f32 / 2400.,
-                self.finish.glow(6),
+            let m = &assets.manifest;
+            let f = self.finish;
+            let art = &self.hardware;
+            let mut plate = Pixmap::new(m.face.w, m.face.h).expect("arp plate");
+            plate.fill(paint(f.plate));
+            f.trim_plate(&mut plate, self.skin);
+            art.bar(&mut plate, [91., 31., 3749., 119.]);
+            art.bar(&mut plate, [91., 779., 3749., 868.]);
+            for y in [75., 824.] {
+                for x in [135., 3705.] {
+                    art.screw(&mut plate, x, y);
+                }
+            }
+            draw_text_5x7_centered(&mut plate, "ARPEGGIATOR", 360., 74., 3.9, paint(f.text));
+            draw_text_5x7_centered(&mut plate, "CONTOUR", 3360., 74., 3.9, paint(f.text));
+            draw_text_5x7_centered(&mut plate, "LOOP", 1420., 824., 3.7, paint(f.text));
+            let shade = paint(blend(f.plate, [0; 3], 0.42));
+            let catch = paint(blend(f.plate, [255; 3], 0.22));
+            for &x in &m.dividers {
+                fill_rrect(&mut plate, x - 2., 140., 3., 228., 1., shade);
+                fill_rrect(&mut plate, x + 1., 140., 2., 228., 1., catch);
+            }
+            for (text, x, y) in &m.legends {
+                draw_text_5x7_centered(&mut plate, text, *x, *y, 3.1, paint(f.legend));
+            }
+            let sweep = self.knob_sweep().to_radians();
+            for w in &m.wells {
+                match &w.knob {
+                    Some(k) => {
+                        let [cx, cy] = k.pos;
+                        // A machined collar and an engraved scale, ten divisions.
+                        fill_circle_aa(&mut plate, cx + 3., cy + 5., k.radius + 9., shade);
+                        fill_circle_aa(&mut plate, cx, cy, k.radius + 8., paint(f.trim));
+                        fill_circle_aa(&mut plate, cx, cy, k.radius + 4., paint(f.key));
+                        for i in 0..=10 {
+                            let a = -sweep * 0.5 + sweep * i as f32 / 10.;
+                            let (s, c) = a.sin_cos();
+                            let (r0, r1) = (
+                                k.radius + 13.,
+                                k.radius + if i % 5 == 0 { 24. } else { 19. },
+                            );
+                            let w = if i % 5 == 0 { 3.2 } else { 2.2 };
+                            stroke_seg(
+                                &mut plate,
+                                [cx + s * r0, cy - c * r0],
+                                [cx + s * r1, cy - c * r1],
+                                w,
+                                paint(f.legend),
+                            );
+                        }
+                        well(&mut plate, f, k.readout);
+                    }
+                    None => well(&mut plate, f, w.rect),
+                }
+            }
+            // The contour glass: one bezel, two lanes, a step trough beneath.
+            let [l, t, r, b] = m.display;
+            well(&mut plate, f, [l, t, r, b]);
+            let sk = m.face.w as f32 / 2400.;
+            crate::arp::draw_glass(&mut plate, m.plot, sk, f.glow(6));
+            if let Some(lane) = m.lane {
+                fill_rrect(
+                    &mut plate,
+                    lane[0],
+                    lane[1] - 9.,
+                    lane[2] - lane[0],
+                    2.,
+                    1.,
+                    paint(blend(f.glass, f.trim, 0.45)),
+                );
+                crate::arp::draw_glass(&mut plate, lane, sk, f.glow(4));
+            }
+            let [l, t, r, b] = m.steps;
+            fill_rrect(
+                &mut plate,
+                l - 4.,
+                t - 2.,
+                r - l + 8.,
+                b - t + 4.,
+                5.,
+                shade,
             );
-            self.finish.trim_plate(&mut face, self.skin);
-            face
+            plate
         })
     }
     pub(crate) fn lfo_plate<'a>(&'a self, assets: &LfoPanelAssets) -> &'a Pixmap {

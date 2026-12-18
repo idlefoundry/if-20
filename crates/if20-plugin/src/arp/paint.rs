@@ -201,6 +201,7 @@ pub fn eval_arp_button(b: ArpButton, ui: &ArpUiState, params: &ArpParamsValues) 
         ArpButton::Skip => !params.rests_ties,
         ArpButton::Wait => params.rests_ties,
         ArpButton::Hold => params.hold,
+        ArpButton::Retrigger | ArpButton::AllNotes => false,
     }
 }
 
@@ -287,9 +288,32 @@ pub(crate) struct Selectors {
     hover: Option<ArpButton>,
 }
 
+/// What a cached plate was drawn for: the stock face's selectors, or a cabinet's fixed
+/// hardware (everything but the glass, the steps and the LOOP readout).
+#[derive(PartialEq)]
+pub(crate) enum PlateKey {
+    Stock(Selectors),
+    Cabinet(cabinet::Key),
+}
+
 pub(crate) struct StockPlate {
-    selectors: Selectors,
+    key: PlateKey,
     image: Pixmap,
+}
+
+/// Which of the wells to draw: all, all but the LOOP readout, or the LOOP readout alone.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Wells {
+    All,
+    Fixed,
+    Live,
+}
+
+fn keep(cache: &mut Option<StockPlate>, pixmap: &Pixmap, key: PlateKey, oy: f32, size: [u32; 2]) {
+    let image = pixmap
+        .clone_rect(tiny_skia::IntRect::from_xywh(0, oy as i32, size[0], size[1]).expect("plate"))
+        .expect("drawer");
+    *cache = Some(StockPlate { key, image });
 }
 
 pub(crate) fn draw_drawer(
@@ -306,64 +330,75 @@ pub(crate) fn draw_drawer(
     let finish = cabinet.map(|p| p.finish);
     let view = ArpView::of(model);
     let standalone = stock.is_none() && finish.is_none();
+    let size = [assets.face.width(), assets.face.height()];
     if let Some(pack) = cabinet {
-        crate::panel::wave4::Pack::restore_drawer(pixmap, pack.arp_plate(assets), oy);
-    } else if let Some(cache) = stock {
-        // Render once at the editor's actual origin. Fractional scan
-        // lines would round differently if translated after rasterizing.
-        let selectors = Selectors {
-            lights: assets
-                .buttons
-                .iter()
-                .enumerate()
-                .fold(0, |mask, (i, (button, _))| {
-                    mask | (u16::from(eval_arp_button(*button, ui, model.params)) << i)
-                }),
-            drawn: view.drawn(),
-            hover: match ui.visual_hover() {
-                Some(ArpHover::Button(b)) => Some(b),
-                _ => None,
-            },
+        // The knobs, caps and readouts hold still while the playhead runs: draw them only
+        // when they change, and restore them under each new frame of the glass.
+        let fixed = |pixmap: &mut Pixmap| {
+            crate::panel::wave4::Pack::restore_drawer(pixmap, pack.arp_plate(assets), oy);
+            draw_arp_buttons(pixmap, assets, ui, model, &view, sk, finish);
+            draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish, Wells::Fixed);
+            cabinet::draw_hardware(pixmap, pack, assets, ui, model, &view);
         };
-        if let Some(plate) = cache.as_ref().filter(|p| p.selectors == selectors) {
-            crate::panel::wave4::Pack::restore_drawer(pixmap, &plate.image, oy);
+        match stock {
+            Some(cache) => {
+                let key = PlateKey::Cabinet(cabinet::Key::of(pack, assets, ui, model, &view));
+                if let Some(plate) = cache.as_ref().filter(|p| p.key == key) {
+                    crate::panel::wave4::Pack::restore_drawer(pixmap, &plate.image, oy);
+                } else {
+                    fixed(pixmap);
+                    keep(cache, pixmap, key, oy, size);
+                }
+            }
+            None => fixed(pixmap),
+        }
+        draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish, Wells::Live);
+        cabinet::draw_lane(pixmap, assets, ui, model, &view, sk, pack.finish);
+    } else {
+        if let Some(cache) = stock {
+            // Render once at the editor's actual origin. Fractional scan
+            // lines would round differently if translated after rasterizing.
+            let key = PlateKey::Stock(Selectors {
+                lights: assets
+                    .buttons
+                    .iter()
+                    .enumerate()
+                    .fold(0, |mask, (i, (button, _))| {
+                        mask | (u16::from(eval_arp_button(*button, ui, model.params)) << i)
+                    }),
+                drawn: view.drawn(),
+                hover: match ui.visual_hover() {
+                    Some(ArpHover::Button(b)) => Some(b),
+                    _ => None,
+                },
+            });
+            if let Some(plate) = cache.as_ref().filter(|p| p.key == key) {
+                crate::panel::wave4::Pack::restore_drawer(pixmap, &plate.image, oy);
+            } else {
+                crate::panel::wave4::Pack::restore_drawer(pixmap, &assets.face, oy);
+                let [l, t, r, b] = assets.manifest.plot;
+                draw_glass(
+                    pixmap,
+                    [l, t + oy, r, b + oy],
+                    sk,
+                    rgba(255, 140, 40, 0.025),
+                );
+                draw_arp_buttons(pixmap, assets, ui, model, &view, sk, finish);
+                keep(cache, pixmap, key, oy, size);
+            }
         } else {
-            crate::panel::wave4::Pack::restore_drawer(pixmap, &assets.face, oy);
-            let [l, t, r, b] = assets.manifest.plot;
-            draw_glass(
-                pixmap,
-                [l, t + oy, r, b + oy],
-                sk,
-                rgba(255, 140, 40, 0.025),
+            pixmap.draw_pixmap(
+                ox.round() as i32,
+                oy.round() as i32,
+                assets.face.as_ref(),
+                &over,
+                Transform::identity(),
+                None,
             );
             draw_arp_buttons(pixmap, assets, ui, model, &view, sk, finish);
-            let image = pixmap
-                .clone_rect(
-                    tiny_skia::IntRect::from_xywh(
-                        0,
-                        oy as i32,
-                        assets.face.width(),
-                        assets.face.height(),
-                    )
-                    .expect("plate"),
-                )
-                .expect("drawer");
-            *cache = Some(StockPlate { selectors, image });
         }
-    } else {
-        pixmap.draw_pixmap(
-            ox.round() as i32,
-            oy.round() as i32,
-            assets.face.as_ref(),
-            &over,
-            Transform::identity(),
-            None,
-        );
+        draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish, Wells::All);
     }
-    if standalone || finish.is_some() {
-        draw_arp_buttons(pixmap, assets, ui, model, &view, sk, finish);
-    }
-    draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish);
     draw_arp_display(pixmap, assets, ui, model, &view, sk, finish, standalone);
     draw_arp_steps(pixmap, assets, ui, model, &view, sk, finish);
 }
@@ -473,11 +508,20 @@ pub(crate) fn draw_arp_wells(
     view: &ArpView<'_>,
     sk: f32,
     finish: Option<crate::panel::wave4::Finish>,
+    which: Wells,
 ) {
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let hover = ui.visual_hover();
     for (w, i) in &assets.wells {
         let s = &assets.manifest.wells[*i];
+        let live = *w == ArpWell::Loop;
+        if (which == Wells::Fixed && live) || (which == Wells::Live && !live) {
+            continue;
+        }
+        if s.knob.is_some() {
+            // A knob and its seven-segment readout (`cabinet::draw_hardware`).
+            continue;
+        }
         let r = [
             s.rect[0] + ox,
             s.rect[1] + oy,

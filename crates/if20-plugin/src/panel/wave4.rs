@@ -303,6 +303,7 @@ impl PanelRenderer {
         (self.knob_anchors, self.output.manifest) = (anc, out);
         self.lfo.manifest.offset_y(oy as f32 - self.lfo.y_offset);
         (self.lfo.y_offset, self.arp_ui.origin[1]) = (oy as f32, oy as f32);
+        self.arp.use_cabinet(pack.is_some());
         (self.output_y, self.main_face_h) = (oy, mh);
         self.bar_y = pack
             .as_ref()
@@ -768,6 +769,29 @@ impl Pack {
         );
         Self::stamp(dst, sp, c.pos, c.radius / denom, ang);
     }
+    /// The full sweep of this cabinet's knobs, in degrees.
+    pub(crate) fn knob_sweep(&self) -> f32 {
+        match self.skin {
+            Skin::Deco => 280.,
+            Skin::Subway => 274.,
+            _ => 300.,
+        }
+    }
+    /// One of this cabinet's own rotary knobs (the envelope's), at `v` in 0..=1 of its
+    /// sweep, centred at `pos` with radius `radius`: the ARP drawer's RATE, GATE and the rest.
+    pub(crate) fn arp_knob(&self, dst: &mut Pixmap, pos: [f32; 2], radius: f32, v: f32) {
+        let key = &self.layout.controls["eg1_attack"].sprite;
+        let n = self.layout.sprites[key.as_str()][1];
+        let v = if v.is_finite() { v.clamp(0., 1.) } else { 0. };
+        let (fr, denom) = (v * (n - 1) as f32, if self.native() { 72. } else { 64. });
+        let nr = fr.round();
+        let ang = (fr - nr) * self.knob_sweep().to_radians() / (n - 1).max(1) as f32;
+        Self::stamp(dst, self.sprite(key, nr as usize), pos, radius / denom, ang);
+    }
+    /// A pilot lamp of this cabinet's drawers, lit or dark.
+    pub(crate) fn arp_pilot(&self, dst: &mut Pixmap, x: f32, y: f32, on: bool) {
+        self.hardware.pilot(dst, x, y, on);
+    }
     // Lamp energy is a weighted sum of squared bytes with weights summing
     // to 256. Dropping the fraction before the integer root preserves floor
     // rounding. The differential test checks every possible energy.
@@ -913,6 +937,12 @@ impl Pack {
         for (r, tgt, on, caption) in items {
             let hot = v.hover == Some(tgt);
             f.button(dst, r, caption, on, hot, 4.2);
+            if tgt == H::TabArp && v.arp_running && !on {
+                // Playing behind another drawer: a soft lamp under the cap, never lit.
+                let [x, _, r, b] = r;
+                fill_rrect(dst, x + 26., b - 12., r - x - 52., 5., 2.5, f.glow(150));
+                fill_rrect(dst, x + 20., b - 15., r - x - 40., 11., 5., f.glow(40));
+            }
             if matches!(tgt, H::PresetNext | H::PresetPrev) {
                 draw_chevron(
                     dst,

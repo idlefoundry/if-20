@@ -893,6 +893,20 @@ impl Ms20Window {
         [fx, fy]
     }
 
+    /// A rail tab: its drawer becomes the only one open. The preset browser, the settings
+    /// card on it and any LFO popup close with the old drawer; the card keeps its page (a
+    /// MACRO page left for ARP is the page the browser opens on next).
+    fn open_drawer(&mut self, window: &mut Window<'_>, drawer: ActiveDrawer) {
+        self.cancel_macro_press();
+        let previous = self.panel.active_drawer;
+        let cur_w = self.logical_size.0.round() as u32;
+        self.apply_drawer(window, cur_w, drawer);
+        // A refused resize leaves the old drawer: keep the overlays it had then.
+        if self.panel.active_drawer == drawer || previous == drawer {
+            self.panel.open_drawer(drawer);
+        }
+    }
+
     fn apply_drawer(&mut self, window: &mut Window<'_>, new_w: u32, drawer: ActiveDrawer) {
         let (new_w, new_h) = panel_size(new_w, self.theme_index.load(Ordering::Relaxed), drawer);
         let cur_w = self.logical_size.0.round() as u32;
@@ -1695,33 +1709,23 @@ impl WindowHandler for Ms20Window {
                         EventStatus::Captured
                     }
                     Some(HitTarget::TabPanel) => {
-                        let cur_w = self.logical_size.0.round() as u32;
-                        self.panel.preset_menu_open = false;
-                        self.apply_drawer(window, cur_w, ActiveDrawer::Panel);
+                        self.open_drawer(window, ActiveDrawer::Panel);
                         EventStatus::Captured
                     }
                     Some(HitTarget::TabOutput) => {
-                        let cur_w = self.logical_size.0.round() as u32;
-                        self.panel.preset_menu_open = false;
-                        self.apply_drawer(window, cur_w, ActiveDrawer::Output);
+                        self.open_drawer(window, ActiveDrawer::Output);
                         EventStatus::Captured
                     }
                     Some(HitTarget::TabLfo) => {
-                        let cur_w = self.logical_size.0.round() as u32;
-                        self.panel.preset_menu_open = false;
-                        self.apply_drawer(window, cur_w, ActiveDrawer::Lfo);
+                        self.open_drawer(window, ActiveDrawer::Lfo);
                         EventStatus::Captured
                     }
                     Some(HitTarget::TabKeys) => {
-                        let cur_w = self.logical_size.0.round() as u32;
-                        self.panel.preset_menu_open = false;
-                        self.apply_drawer(window, cur_w, ActiveDrawer::Keys);
+                        self.open_drawer(window, ActiveDrawer::Keys);
                         EventStatus::Captured
                     }
                     Some(HitTarget::TabArp) => {
-                        let cur_w = self.logical_size.0.round() as u32;
-                        self.panel.preset_menu_open = false;
-                        self.apply_drawer(window, cur_w, ActiveDrawer::Arp);
+                        self.open_drawer(window, ActiveDrawer::Arp);
                         EventStatus::Captured
                     }
                     Some(HitTarget::OutputButton(idx)) => {

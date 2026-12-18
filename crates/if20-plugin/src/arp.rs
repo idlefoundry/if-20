@@ -27,10 +27,11 @@ use std::sync::{Arc, Mutex, TryLockError};
 use std::time::{Duration, Instant};
 
 use arp_contour::{
-    edit_points, Arp, Constant, KeyEvent, KeySet, Played, Point, PointEdit, Pool, Records,
-    Sequence, Settings, Shape, StepKind, View, MAX_KEYS, MAX_POINTS, MAX_POOL, MAX_STEPS, PARAMS,
-    PITCH_MIN_Y, P_AUTO, P_GATE, P_HOLD, P_OCTAVES, P_PITCH_INVERT, P_PITCH_REVERSE, P_RATE,
-    P_RESTS, P_SHAPE, P_STEPS, P_SWING, P_VEL_INVERT, P_VEL_REVERSE, RATE_BEATS, VELOCITY_MIN_Y,
+    apply_repeats, edit_points, Arp, Constant, KeyEvent, KeySet, Played, Point, PointEdit, Pool,
+    Records, Repeats, Sequence, Settings, Shape, StepKind, View, MAX_KEYS, MAX_POINTS, MAX_POOL,
+    MAX_STEPS, PARAMS, PITCH_MIN_Y, P_AUTO, P_GATE, P_HOLD, P_OCTAVES, P_PITCH_INVERT,
+    P_PITCH_REVERSE, P_RATE, P_RESTS, P_SHAPE, P_STEPS, P_SWING, P_VEL_INVERT, P_VEL_REVERSE,
+    RATE_BEATS, VELOCITY_MIN_Y,
 };
 use nih_plug::params::persist::PersistentField;
 use serde::Deserialize;
@@ -45,6 +46,9 @@ use crate::panel::{
 
 pub const ARP_FACE_PNG: &[u8] = include_bytes!("../vst-pack/arp-face-3d.png");
 pub const ARP_MANIFEST_JSON: &str = include_str!("../vst-pack/arp-manifest.json");
+/// The animated cabinets' layout of the same drawer: rotary knobs with seven-segment
+/// readouts, a two-lane contour glass and the one-shot step actions.
+pub const ARP_CABINET_JSON: &str = include_str!("../vst-pack/arp-cabinet.json");
 
 // =========================================================================================
 // Parameters
@@ -551,12 +555,13 @@ impl ArpWatch {
 }
 
 mod assets;
+mod cabinet;
 mod paint;
 mod pointer;
 mod stage;
-mod view;
 #[cfg(test)]
 mod tests;
+mod view;
 
 pub use assets::*;
 pub use paint::*;

@@ -575,6 +575,9 @@ pub struct BarView<'a> {
     pub message: Option<&'a str>,
     /// The skin's ink for the preset display (`None`: the built-in amber).
     pub accent: Option<[u8; 3]>,
+    /// The arpeggiator is playing. Behind another drawer its tab keeps a soft glow, never
+    /// the lit state that marks the open drawer.
+    pub arp_running: bool,
 }
 
 impl Default for BarView<'_> {
@@ -595,6 +598,7 @@ impl Default for BarView<'_> {
             midi_learn: None,
             message: None,
             accent: None,
+            arp_running: false,
         }
     }
 }
@@ -606,6 +610,7 @@ pub const SAVE_NAME_MAX: usize = 40;
 pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk: f32) {
     let hover = v.hover;
     let drawer = v.drawer;
+    let arp_running = v.arp_running;
     let draw_well_hover = |pix: &mut Pixmap, r: [f32; 4], active: bool, hovered: bool| {
         let (x, y, w, h) = (r[0], r[1], r[2] - r[0], r[3] - r[1]);
         if active {
@@ -910,6 +915,17 @@ pub fn draw_bottom_bar(pixmap: &mut Pixmap, bar: &BarRects, v: &BarView<'_>, sk:
                 Color::from_rgba8(196, 192, 184, 215)
             },
         );
+    }
+
+    if arp_running && drawer != ActiveDrawer::Arp {
+        let [x, _, r, b] = bar.tab_arp;
+        let mut glow = Paint::default();
+        glow.set_color(Color::from_rgba8(255, 178, 66, 110));
+        if let Some(rect) =
+            tiny_skia::Rect::from_xywh(x + 30.0 * sk, b - 4.0 * sk, r - x - 60.0 * sk, 2.0 * sk)
+        {
+            pixmap.fill_rect(rect, &glow, Transform::identity(), None);
+        }
     }
 
     // Subtle warm amber indicator bar along bottom of active tab

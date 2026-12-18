@@ -169,7 +169,12 @@ The rail's **PANEL**, **OUTPUT**, **LFO** and **ARP** tabs open the drawer under
   patchbay input.
 - **ARP**: an arpeggiator with a drawn contour: steps, octaves, gate, swing, hold, pitch and
   velocity invert and reverse, and per-step pitch, rests and ties. It plays at the host's tempo,
-  from the first key you hold, and follows the sustain pedal.
+  from the first key you hold, and follows the sustain pedal. In the seven animated cabinets
+  the drawer is built from the cabinet's own hardware: its knobs turn **OCTAVES**, **RATE**,
+  **STEPS**, **GATE** and **SWING** over seven-segment readouts, and the glass shows the pitch
+  contour above a live lane of the other layer (click the lane to edit that layer).
+  **RETRIG** turns ties and muted repeats back into notes; **ALL NOTES** clears every rest and
+  tie. While the arpeggiator plays behind another drawer, its tab keeps a soft glow.
 
 ## Presets
 

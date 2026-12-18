@@ -448,8 +448,7 @@ fn the_panel_draws_the_live_contour_and_the_step_tiles() {
         for y in r[1] as u32..r[3] as u32 {
             for x in r[0] as u32..r[2] as u32 {
                 let c = pix.pixel(x, y).expect("pixel").demultiply();
-                if c.red() > 180 && c.green() > 90 && c.blue() < 140 && c.red() > c.blue() + 80
-                {
+                if c.red() > 180 && c.green() > 90 && c.blue() < 140 && c.red() > c.blue() + 80 {
                     n += 1;
                 }
             }
@@ -816,4 +815,73 @@ fn freeform_contour_places_unsnapped_points_and_realizes_over_any_held_chord() {
     let seq = off_stage.sequence();
     assert!(!seq.running);
     assert!(seq.keys.contains(62) && seq.keys.contains(69));
+}
+
+#[test]
+fn retrigger_and_all_notes_rewrite_the_loop_from_the_cabinet_caps() {
+    let mut assets = ArpPanelAssets::load();
+    assets.use_cabinet(true);
+    let params = ArpParamsValues {
+        on: true,
+        shape: Shape::Up as usize,
+        auto_steps: false,
+        steps: 8,
+        ..ArpParamsValues::default()
+    };
+    let mut records = default_arp_records();
+    records.step_states[2] = StepKind::Rest;
+    records.step_states[5] = StepKind::Tie;
+    let model = ArpModel {
+        params: &params,
+        records: &records,
+        sequence: Sequence::default(),
+    };
+    let press = |b: ArpButton| {
+        let s = assets.button_spec(b).expect("cap");
+        let mut ui = ArpUiState::default();
+        on_arp_pointer_down(
+            &mut ui,
+            &assets,
+            &model,
+            s.pos[0],
+            s.pos[1],
+            ArpModifiers::default(),
+        )
+    };
+    match press(ArpButton::AllNotes) {
+        Some(ArpAction::UpdateRecords(r)) => {
+            assert!(r.step_states[..8].iter().all(|k| *k == StepKind::Note));
+        }
+        other => panic!("ALL NOTES: {other:?}"),
+    }
+    match press(ArpButton::Retrigger) {
+        Some(ArpAction::UpdateRecords(r)) => {
+            assert_eq!(r.step_states[5], StepKind::Note, "the tie attacks again");
+            assert_eq!(
+                r.step_states[2],
+                StepKind::Rest,
+                "a rest that repeats nothing stays"
+            );
+        }
+        other => panic!("RETRIG: {other:?}"),
+    }
+    // Nothing tied or muted: nothing to store.
+    let plain = default_arp_records();
+    let model = ArpModel {
+        records: &plain,
+        ..model
+    };
+    let s = assets.button_spec(ArpButton::Retrigger).expect("cap");
+    let mut ui = ArpUiState::default();
+    assert_eq!(
+        on_arp_pointer_down(
+            &mut ui,
+            &assets,
+            &model,
+            s.pos[0],
+            s.pos[1],
+            ArpModifiers::default()
+        ),
+        Some(ArpAction::Ui)
+    );
 }

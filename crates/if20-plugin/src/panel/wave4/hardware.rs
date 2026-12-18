@@ -90,7 +90,7 @@ impl Hardware {
     pub(super) fn jack(&self, dst: &mut Pixmap, x: f32, y: f32) {
         stamp(dst, &self.inserts[0], [x - 38., y - 38., x + 38., y + 38.]);
     }
-    fn pilot(&self, dst: &mut Pixmap, x: f32, y: f32, on: bool) {
+    pub(super) fn pilot(&self, dst: &mut Pixmap, x: f32, y: f32, on: bool) {
         stamp(
             dst,
             &self.inserts[1 + usize::from(on)],

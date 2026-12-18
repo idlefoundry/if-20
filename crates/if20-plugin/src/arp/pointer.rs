@@ -171,6 +171,13 @@ pub fn hit_test_arp(
             });
         }
     }
+    // The other layer's lane, under the plot: a press there edits that layer.
+    if m.lane.is_some_and(|lane| inside(lane, lx, ly)) {
+        return Some(ArpHit::Button(match ui.layer {
+            ArpLayer::Pitch => ArpButton::LayerVelocity,
+            ArpLayer::Velocity => ArpButton::LayerPitch,
+        }));
+    }
     let p = m.plot;
     let grab = [p[0] - REACH, p[1] - REACH, p[2] + REACH, p[3] + REACH];
     if inside(grab, lx, ly) && inside(m.display, lx, ly) {
@@ -256,6 +263,22 @@ pub(crate) fn promote_pitch_to_drawn(view: &ArpView<'_>, r: &mut Records) {
     r.pitch_edited = true;
 }
 
+/// RETRIG and ALL NOTES: `arp_contour`'s one-shot actions for the chord held (or the
+/// preview chord the glass shows). Nothing to change is no change.
+fn repeats(model: &ArpModel<'_>, action: Repeats) -> ArpAction {
+    let view = ArpView::of(model);
+    // The pool repeats the chord over octaves; the action rebuilds it from the chord.
+    let chord: Vec<u8> = if view.preview {
+        PREVIEW_CHORD.to_vec()
+    } else {
+        model.sequence.keys.iter().collect()
+    };
+    match apply_repeats(&view.settings, model.records, &chord, action) {
+        Ok((records, _)) => ArpAction::UpdateRecords(records),
+        Err(_) => ArpAction::Ui,
+    }
+}
+
 /// A press. Returns what to do; `ArpAction::Ui` when only the view changed.
 pub fn on_arp_pointer_down(
     ui: &mut ArpUiState,
@@ -312,6 +335,8 @@ pub fn on_arp_pointer_down(
                 value: 1.0,
             },
             ArpButton::Hold => ArpAction::ToggleParam(ArpParam::Hold),
+            ArpButton::Retrigger => repeats(model, Repeats::Retrigger),
+            ArpButton::AllNotes => repeats(model, Repeats::AllNotes),
         }),
         ArpHit::Well { well, right } => {
             let sign = if right { 1 } else { -1 };
