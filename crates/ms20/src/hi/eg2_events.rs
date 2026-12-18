@@ -2528,7 +2528,8 @@ impl Envelope {
         Ok(())
     }
 
-    /// Settle the comparator at rest (a long implicit step, then close the window).
+    /// Settle the comparator at rest (a long implicit step, then close the window). This runs
+    /// only while a voice is built, off the audio thread, so a Newton cap is named here.
     fn settle_comparator(&mut self) -> Result<(), String> {
         let vca = self.contour.present().vca;
         for _ in 0..40 {
@@ -2540,7 +2541,8 @@ impl Envelope {
                 &mut self.counters,
                 1e-3,
                 vca,
-            )?;
+            )
+            .map_err(|e| capped_message(e, 1e-3, vca, &self.comp))?;
             self.comp.s = s;
             self.comp.ag = ag;
             self.comp.pin = pin;
@@ -3604,6 +3606,19 @@ fn window_step(
     window_try(d, comp, dg0, dg, c, h, vca)
 }
 
+/// A Newton cap's message (the empty error `window_step` gives for it), or `e` itself. It
+/// formats, so it allocates: call it only off the audio thread, where a voice is built.
+fn capped_message(e: String, h: f64, vca: f64, comp: &Comparator) -> String {
+    if e.is_empty() {
+        format!(
+            "EG2 comparator Newton stopped at its cap while settling: h {h:e}, vca {vca}, from {:?}",
+            comp.s
+        )
+    } else {
+        e
+    }
+}
+
 /// One implicit (variable-step BDF2, backward Euler after a discontinuity) step of C41,
 /// Q21's base and collector and IC23.e's input over `h`, with the VCA output `vca` at its
 /// end. Returns the new state, attack gate and pin; commits nothing. Newton's cap is an empty
@@ -3741,6 +3756,23 @@ mod tests {
         assert!(!env.latch && env.transition.is_some() && env.comp.s[0] > 5.0);
         assert_eq!(env.comp.mode, Mode::Window);
         env
+    }
+
+    // The audio thread's Newton cap stays an empty error; building a voice names it.
+    #[test]
+    fn a_capped_settle_is_named_where_a_voice_is_built() {
+        let cal = crate::calibration::Calibration::REFERENCE_2026_11_23;
+        let panel = cal.panel(&Panel::default()).expect("panel");
+        let env = Envelope::new(&panel, &cal.trims, cal.build, RATE).expect("envelope");
+        let named = capped_message(String::new(), 1e-3, 2.5, &env.comp);
+        assert!(
+            named.starts_with("EG2 comparator Newton stopped at its cap while settling")
+                && named.contains("h 1e-3")
+                && named.contains("vca 2.5"),
+            "{named}"
+        );
+        let other = "IC23.e input solve stopped at its cap".to_string();
+        assert_eq!(capped_message(other.clone(), 1e-3, 0.0, &env.comp), other);
     }
 
     #[test]

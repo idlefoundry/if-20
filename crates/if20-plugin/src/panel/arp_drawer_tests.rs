@@ -85,6 +85,86 @@ fn opening_arp_gives_the_same_bytes_from_every_drawer_and_overlay() {
 }
 
 #[test]
+fn a_hover_left_for_keys_is_not_lit_when_arp_opens_again() {
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let get = |id: &str| params.normalized_by_id(id);
+    let mut p = PanelRenderer::new();
+    // ARP opened from KEYS, the pointer last on the rail: the frame every reopening matches.
+    let open_arp_from_keys = |p: &mut PanelRenderer| {
+        frozen(p);
+        p.open_drawer(ActiveDrawer::Keys);
+        p.render(get, false, LedLevels::default(), &fx.input());
+        p.open_drawer(ActiveDrawer::Arp);
+        let _ = p.render_dirty(get, false, LedLevels::default(), &fx.input());
+        let len = (p.frame.width() * p.active_h() * 4) as usize;
+        p.frame.data()[..len].to_vec()
+    };
+    for theme in wave4::THEMES {
+        p.set_theme(theme.id);
+        let clean = open_arp_from_keys(&mut p);
+        let oy = p.output_y as f32;
+        let m = &p.arp.manifest;
+        let rate = p
+            .arp
+            .wells
+            .iter()
+            .find(|(w, _)| *w == ArpWell::Rate)
+            .map(|(_, i)| m.wells[*i].rect)
+            .expect("RATE");
+        let step = [
+            m.plot[0] + (m.plot[2] - m.plot[0]) * 0.6,
+            (m.steps[1] + m.steps[3]) * 0.5,
+        ];
+        let spots = [
+            (
+                "RATE",
+                [(rate[0] + rate[2]) * 0.5, (rate[1] + rate[3]) * 0.5],
+            ),
+            ("a step", step),
+        ];
+        for (what, [x, y]) in spots {
+            let input = fx.input();
+            let model = ArpModel {
+                params: input.arp_params,
+                records: input.arp_records,
+                sequence: input.arp_sequence,
+            };
+            let moved = crate::arp::on_arp_pointer_move(
+                &mut p.arp_ui,
+                &p.arp,
+                &model,
+                x,
+                y + oy,
+                Default::default(),
+            );
+            assert!(moved.is_some(), "{} {what}: no hover", theme.id);
+            assert!(
+                p.arp_ui.visual_hover().is_some() || p.arp_ui.hovered_step.is_some(),
+                "{} {what}: nothing lit",
+                theme.id
+            );
+            p.invalidate_all();
+            p.render(get, false, LedLevels::default(), &fx.input());
+            let len = clean.len();
+            assert!(
+                p.frame.data()[..len] != clean[..],
+                "{} {what}: the hover is not drawn",
+                theme.id
+            );
+            let reopened = open_arp_from_keys(&mut p);
+            assert!(p.arp_ui.hover.is_none() && p.arp_ui.hovered_step.is_none());
+            let differing = clean.iter().zip(&reopened).filter(|(a, b)| a != b).count();
+            assert_eq!(
+                differing, 0,
+                "{} {what}: hover, KEYS, ARP left a highlight",
+                theme.id
+            );
+        }
+    }
+}
+
+#[test]
 fn every_cabinet_control_hits_where_it_is_drawn_and_none_overlap() {
     let params = Ms20Params::default();
     let fx = DrawerFixture::new(&params);

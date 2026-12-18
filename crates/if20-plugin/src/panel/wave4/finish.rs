@@ -328,7 +328,19 @@ impl Pack {
                 fill_rrect(&mut plate, x + 1., 140., 2., 228., 1., catch);
             }
             for (text, x, y) in &m.legends {
-                draw_text_5x7_centered(&mut plate, text, *x, *y, 3.1, paint(f.legend));
+                // A long caption (RESTS & TIES) keeps 30 px clear of the dividers beside it.
+                let chars = text.chars().count() as f32;
+                let room = m
+                    .dividers
+                    .iter()
+                    .map(|d| (d - x).abs())
+                    .fold(f32::INFINITY, f32::min);
+                let cell = if chars > 8. {
+                    3.1f32.min(2. * (room - 30.) / (6.2 * chars - 1.2))
+                } else {
+                    3.1
+                };
+                draw_text_5x7_centered(&mut plate, text, *x, *y, cell, paint(f.legend));
             }
             let sweep = self.knob_sweep().to_radians();
             for w in &m.wells {

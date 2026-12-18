@@ -9,7 +9,8 @@
 use super::Ms20Window;
 use crate::agent;
 use crate::macros;
-use crate::panel::TypedPopover;
+use crate::output_panel::ActiveDrawer;
+use crate::panel::{PanelRenderer, TypedPopover};
 use crate::presets::FACTORY_PRESETS;
 use crate::settings_card::{Effect, MacroRelease, MacroView, Outcome};
 use crate::typed_entry::{EntryKey, KeyOutcome, TypedEntry};
@@ -44,6 +45,80 @@ pub(super) struct Wave5 {
 /// A macro's parameter id.
 fn macro_id(m: usize) -> String {
     format!("macro{}", m + 1)
+}
+
+impl Wave5 {
+    /// The macro a click or scroll on the panel assigns to: the armed one, and only while the
+    /// settings card that armed it is showing.
+    pub(super) fn assigning(&self, panel: &PanelRenderer) -> Option<usize> {
+        self.armed
+            .filter(|_| panel.preset_menu_open && panel.settings_open)
+    }
+
+    /// A rail tab's drawer takes over: the settings card closes with the old drawer, so the
+    /// macro armed on its MACROS page is disarmed too (no click or scroll on the new drawer
+    /// reaches an assignment the card no longer shows).
+    pub(super) fn open_drawer(&mut self, panel: &mut PanelRenderer, drawer: ActiveDrawer) {
+        self.armed = None;
+        panel.open_drawer(drawer);
+    }
+}
+
+/// An armed macro's click at `pt`: the knob under it assigned at the default depth, or
+/// unassigned if it was. The status line's message when the click was taken.
+fn macro_toggle(
+    wave5: &Wave5,
+    panel: &PanelRenderer,
+    patch: &macros::MacroPatch,
+    pt: [f32; 2],
+) -> Option<String> {
+    let m = wave5.assigning(panel)?;
+    let b = panel.preset_menu_bounds();
+    if pt[0] >= b[0] && pt[0] <= b[2] && pt[1] >= b[1] && pt[1] <= b[3] {
+        return None;
+    }
+    let target = panel
+        .modulatable_target_at(pt[0], pt[1])
+        .filter(|t| macros::assignable(*t))?;
+    let msg = if patch.depth(m, target).is_some() {
+        patch.remove(m, target);
+        format!("MACRO {}: {} REMOVED", m + 1, target.short_name())
+    } else {
+        match patch.assign(m, target, macros::DEFAULT_DEPTH) {
+            Ok(()) => format!(
+                "MACRO {}: {} {:+.0} %",
+                m + 1,
+                target.short_name(),
+                macros::DEFAULT_DEPTH * 100.0
+            ),
+            Err(_) => format!("MACRO {}: FULL", m + 1),
+        }
+    };
+    Some(msg.to_uppercase())
+}
+
+/// The armed macro's depth on the knob at `pt` moved by `step`, if it is assigned there. The
+/// status line's message when the scroll was taken.
+fn macro_depth(
+    wave5: &Wave5,
+    panel: &PanelRenderer,
+    patch: &macros::MacroPatch,
+    pt: [f32; 2],
+    step: f32,
+) -> Option<String> {
+    let m = wave5.assigning(panel)?;
+    let target = panel.modulatable_target_at(pt[0], pt[1])?;
+    let next = (patch.depth(m, target)? + step).clamp(-1.0, 1.0);
+    patch.set_depth(m, target, next);
+    Some(
+        format!(
+            "MACRO {}: {} {:+.0} %",
+            m + 1,
+            target.short_name(),
+            next * 100.0
+        )
+        .to_uppercase(),
+    )
 }
 
 /// The editor's PITCH (0, -1..1) and MOD (1, 0..1) wheels, and the one being dragged. Every
@@ -391,64 +466,29 @@ impl Ms20Window {
     /// An armed macro's click on the panel: the knob under `pt` assigned to it (or unassigned,
     /// if it was). True when the click was taken.
     pub(super) fn macro_click(&mut self, pt: [f32; 2]) -> bool {
-        let Some(m) = self.wave5.armed else {
+        let Some(msg) = macro_toggle(&self.wave5, &self.panel, &self.params.macro_patch.patch, pt)
+        else {
             return false;
-        };
-        let b = self.panel.preset_menu_bounds();
-        if pt[0] >= b[0] && pt[0] <= b[2] && pt[1] >= b[1] && pt[1] <= b[3] {
-            return false;
-        }
-        let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) else {
-            return false;
-        };
-        if !macros::assignable(target) {
-            return false;
-        }
-        let patch = &self.params.macro_patch.patch;
-        let msg = if patch.depth(m, target).is_some() {
-            patch.remove(m, target);
-            format!("MACRO {}: {} REMOVED", m + 1, target.short_name())
-        } else {
-            match patch.assign(m, target, macros::DEFAULT_DEPTH) {
-                Ok(()) => format!(
-                    "MACRO {}: {} {:+.0} %",
-                    m + 1,
-                    target.short_name(),
-                    macros::DEFAULT_DEPTH * 100.0
-                ),
-                Err(_) => format!("MACRO {}: FULL", m + 1),
-            }
         };
         self.panel.preset_modified = true;
-        self.flash(msg.to_uppercase());
+        self.flash(msg);
         self.refresh_card();
         true
     }
 
     /// The scroll wheel over a knob assigned to the armed macro: its depth. True when taken.
     pub(super) fn macro_scroll(&mut self, pt: [f32; 2], notches: f32, fine: bool) -> bool {
-        let Some(m) = self.wave5.armed else {
+        let Some(msg) = macro_depth(
+            &self.wave5,
+            &self.panel,
+            &self.params.macro_patch.patch,
+            pt,
+            depth_step(notches, fine),
+        ) else {
             return false;
         };
-        let Some(target) = self.panel.modulatable_target_at(pt[0], pt[1]) else {
-            return false;
-        };
-        let patch = &self.params.macro_patch.patch;
-        let Some(cur) = patch.depth(m, target) else {
-            return false;
-        };
-        let next = (cur + depth_step(notches, fine)).clamp(-1.0, 1.0);
-        patch.set_depth(m, target, next);
         self.panel.preset_modified = true;
-        self.flash(
-            format!(
-                "MACRO {}: {} {:+.0} %",
-                m + 1,
-                target.short_name(),
-                next * 100.0
-            )
-            .to_uppercase(),
-        );
+        self.flash(msg);
         self.refresh_card();
         true
     }
@@ -768,6 +808,53 @@ pub(super) fn let_go(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn opening_arp_disarms_a_macro_so_no_hidden_click_or_scroll_assigns() {
+        use crate::lfo::LfoModTarget::LpCut;
+        let mut panel = PanelRenderer::new();
+        let patch = macros::MacroPatch::new();
+        let mut wave5 = Wave5::new();
+        // CUTOFF stays on the main panel above every drawer.
+        let knob = panel.anchor_for_target(LpCut).expect("CUTOFF");
+        let pt = [knob.cx, knob.cy];
+        // MACRO 1 armed on the MACROS page: a click assigns, a scroll sets the depth, a
+        // second click removes.
+        panel.preset_menu_open = true;
+        panel.settings_open = true;
+        wave5.armed = Some(0);
+        assert!(macro_toggle(&wave5, &panel, &patch, pt).is_some());
+        assert_eq!(patch.depth(0, LpCut), Some(macros::DEFAULT_DEPTH));
+        assert!(macro_depth(&wave5, &panel, &patch, pt, 0.05).is_some());
+        assert_eq!(patch.depth(0, LpCut), Some(macros::DEFAULT_DEPTH + 0.05));
+        assert!(macro_toggle(&wave5, &panel, &patch, pt).is_some());
+        assert_eq!(patch.depth(0, LpCut), None);
+
+        // ARP from the rail: the card closes with the old drawer, and the macro is disarmed.
+        wave5.open_drawer(&mut panel, ActiveDrawer::Arp);
+        assert_eq!(panel.active_drawer, ActiveDrawer::Arp);
+        assert!(!panel.preset_menu_open && !panel.settings_open);
+        assert_eq!(wave5.armed, None);
+        assert_eq!(wave5.assigning(&panel), None);
+        // The knob is still under the pointer, but neither a click nor a scroll reaches it.
+        assert_eq!(panel.modulatable_target_at(pt[0], pt[1]), Some(LpCut));
+        assert_eq!(macro_toggle(&wave5, &panel, &patch, pt), None);
+        assert_eq!(patch.depth(0, LpCut), None, "a hidden click assigned");
+        patch.assign(0, LpCut, 0.4).expect("assign");
+        assert_eq!(macro_depth(&wave5, &panel, &patch, pt, 0.05), None);
+        assert_eq!(macro_toggle(&wave5, &panel, &patch, pt), None);
+        assert_eq!(
+            patch.depth(0, LpCut),
+            Some(0.4),
+            "a hidden scroll or click moved it"
+        );
+        // Even an arm left behind assigns nothing while no card shows it.
+        wave5.armed = Some(0);
+        assert_eq!(wave5.assigning(&panel), None);
+        assert_eq!(macro_toggle(&wave5, &panel, &patch, pt), None);
+        assert_eq!(macro_depth(&wave5, &panel, &patch, pt, -0.05), None);
+        assert_eq!(patch.depth(0, LpCut), Some(0.4));
+    }
 
     #[test]
     fn losing_focus_cancels_a_typed_value_and_lets_go_of_the_wheel() {

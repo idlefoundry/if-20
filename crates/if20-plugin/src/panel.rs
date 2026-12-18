@@ -1301,6 +1301,10 @@ impl PanelRenderer {
         self.preset_hover = None;
         self.lfo_popup = None;
         self.lfo_popup_hover = None;
+        // The pointer left the old drawer for the rail: no ARP control or step stays lit
+        // when ARP opens again (the next move hit-tests afresh).
+        self.arp_ui.hover = None;
+        self.arp_ui.hovered_step = None;
         self.active_drawer = drawer;
         self.invalidate_all();
     }

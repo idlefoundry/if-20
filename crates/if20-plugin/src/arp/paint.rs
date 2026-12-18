@@ -431,12 +431,15 @@ pub(crate) fn draw_arp_buttons(
         if let Some(f) = finish {
             let (x, y, w, h) = (s.pos[0] + ox, s.pos[1] + oy, s.w * 0.5, s.h * 0.5);
             let idle = drawn && matches!(b, ArpButton::Auto | ArpButton::Skip | ArpButton::Wait);
+            // Long legends (VELOCITY, ALL NOTES) keep well clear of the cap's bevel.
+            let chars = s.label.chars().count().max(1) as f32;
+            let cell = f32::min(if s.small { 3. } else { 3.55 }, s.w * 0.72 / (6.2 * chars));
             f.selector(
                 pixmap,
                 [x - w, y - h, x + w, y + h],
                 &s.label,
                 [lit, hover == Some(ArpHover::Button(*b)), idle],
-                if s.small { 3. } else { 3.55 },
+                cell,
             );
             continue;
         }
@@ -1064,6 +1067,14 @@ pub(crate) fn draw_arp_steps(
     let hot_ink = finish.map_or(HOT, |f| {
         crate::panel::wave4::blend(f.lamp, [255; 3], 0.6).into()
     });
+    // A step's note name: the cabinet's readout lamp softened by its lettering (the stock
+    // face keeps its warm tan).
+    let note_ink = finish.map_or(rgba(236, 196, 140, 0.92), |f| {
+        c3(
+            crate::panel::wave4::blend(f.text, f.lamp, 0.55).into(),
+            0.95,
+        )
+    });
     let (ox, oy) = (ui.origin[0], ui.origin[1]);
     let m = &assets.manifest;
     let p = [m.plot[0] + ox, m.plot[2] + ox];
@@ -1146,11 +1157,7 @@ pub(crate) fn draw_arp_steps(
                     // 7 rows of 2.6 sk cells: ~29 px names in the 63 px tiles.
                     let cell = fit_cell(&name, w - 6.0 * sk, 2.6 * sk);
                     if cell >= 0.9 * sk {
-                        let col = if hot {
-                            c3(hot_ink, 1.0)
-                        } else {
-                            rgba(236, 196, 140, 0.92)
-                        };
+                        let col = if hot { c3(hot_ink, 1.0) } else { note_ink };
                         text_centered(pixmap, &name, cx, cy, cell, col);
                     }
                 }

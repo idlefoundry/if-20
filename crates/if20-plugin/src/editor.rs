@@ -894,8 +894,9 @@ impl Ms20Window {
     }
 
     /// A rail tab: its drawer becomes the only one open. The preset browser, the settings
-    /// card on it and any LFO popup close with the old drawer; the card keeps its page (a
-    /// MACRO page left for ARP is the page the browser opens on next).
+    /// card on it, any LFO popup and the ARP drawer's hover close with the old drawer, and a
+    /// macro armed on the card is disarmed; the card keeps its page (a MACRO page left for
+    /// ARP is the page the browser opens on next).
     fn open_drawer(&mut self, window: &mut Window<'_>, drawer: ActiveDrawer) {
         self.cancel_macro_press();
         let previous = self.panel.active_drawer;
@@ -903,7 +904,7 @@ impl Ms20Window {
         self.apply_drawer(window, cur_w, drawer);
         // A refused resize leaves the old drawer: keep the overlays it had then.
         if self.panel.active_drawer == drawer || previous == drawer {
-            self.panel.open_drawer(drawer);
+            self.wave5.open_drawer(&mut self.panel, drawer);
         }
     }
 

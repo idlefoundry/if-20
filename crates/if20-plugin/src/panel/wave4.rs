@@ -232,7 +232,7 @@ impl Theme {
         crate::panel::atlas::shared(&self.parts, || {
             #[cfg(test)]
             HARDWARE_DECODES.with(|n| n.set(n.get() + 1));
-            hardware::Hardware::load((self.hardware_png)())
+            hardware::Hardware::load((self.hardware_png)(), self.finish())
         })
     }
     fn decode(&self) -> Pack {
