@@ -40,7 +40,7 @@ plugin-kit-skin-pack.workspace = true
 plugin-kit-update.workspace = true
 plugin-kit-settings.workspace = true
 plugin-kit-agent.workspace = true
-arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "0343b286d494544e247226532a8134a32dc36bdc" }
+arp-contour.workspace = true
 nih_plug.workspace = true
 baseview.workspace = true
 keyboard-types = { version = "0.6.2", default-features = false }

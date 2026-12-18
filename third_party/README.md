@@ -6,7 +6,7 @@ the plugin-kit revision or any patch. The first run needs network access for any
 Cargo has yet to download. After that, `CARGO_NET_OFFLINE=true` works with a populated cache.
 
 The script reads the locked Cargo graph, including the desktop application, and stages files
-from [plugin-kit at 2052ab55](https://github.com/idlefoundry/plugin-kit/tree/2052ab554a3c2dda247a6d3058c9c94fb87cb868/third_party)
+from [plugin-kit at 13fb63f9](https://github.com/idlefoundry/plugin-kit/tree/13fb63f9cd436faa97669590696412b6826f289c/third_party)
 in the ignored `third_party/kit/` directory. It applies patches to a temporary copy before
 replacing the staged tree. Cargo's checkout stays untouched.
 
@@ -23,7 +23,7 @@ replacing the staged tree. Cargo's checkout stays untouched.
   the block at its timestamp. The [host test](../crates/if20-plugin/tests/sample_accurate.rs)
   compares both channels with a host that splits the audio at the same frame.
 - The [event loop patch](patches/event-loop.patch) builds native event loops only for the legacy
-  standalone and VST3 features. The shipped VST3 uses the CLAP wrapper.
+  standalone feature. The shipped VST3 uses the CLAP wrapper.
 - [Audio Unit offline rendering](patches/auv2-offline-render.patch) forwards the host's
   offline flag through the CLAP render extension so bounces still select ULTRA. The
   [offline-render test](../crates/if20-plugin/tests/auv2_offline_render.rs) checks the
