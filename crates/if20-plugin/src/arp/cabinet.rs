@@ -260,6 +260,35 @@ fn stroke(pixmap: &mut Pixmap, a: [f32; 2], b: [f32; 2], width: f32, color: Colo
 /// The lane under the plot: the layer not being edited, live, a scope trace of the same
 /// steps. Velocity shows as glowing bars with its contour across them; pitch as the
 /// quantised steps the chord plays.
+/// A note's bar in the lane: its column filled down to the floor, a halo and a core.
+#[allow(clippy::too_many_arguments)]
+fn lane_bar(
+    pixmap: &mut Pixmap,
+    px: impl Fn(f64) -> f32,
+    y: f32,
+    view: &ArpView<'_>,
+    i: usize,
+    floor: f32,
+    sk: f32,
+    ink: (u8, u8, u8),
+    a: f32,
+) {
+    let (x0, x1) = (
+        px(view.phase(i)),
+        px(view.end(i)).max(px(view.phase(i)) + 3.0 * sk),
+    );
+    fill_rect(pixmap, x0, y, x1 - x0, floor - y, c3(ink, 0.16 * a));
+    fill_rect(
+        pixmap,
+        x0 - sk,
+        y - 4.0 * sk,
+        x1 - x0 + 2.0 * sk,
+        8.0 * sk,
+        c3(ink, 0.22 * a),
+    );
+    fill_rect(pixmap, x0, y - 2.0 * sk, x1 - x0, 4.0 * sk, c3(ink, a));
+}
+
 pub(crate) fn draw_lane(
     pixmap: &mut Pixmap,
     assets: &ArpPanelAssets,
@@ -268,6 +297,7 @@ pub(crate) fn draw_lane(
     view: &ArpView<'_>,
     sk: f32,
     f: Finish,
+    layer: Layer,
 ) {
     let Some(lane) = assets.manifest.lane else {
         return;
@@ -289,16 +319,38 @@ pub(crate) fn draw_lane(
         ArpLayer::Pitch => f.text.into(),
         ArpLayer::Velocity => f.lamp.into(),
     };
-    let seq = model.sequence;
-    let playing = seq
-        .step
-        .filter(|_| seq.running && model.params.on)
-        .map(|s| s as usize)
-        .filter(|s| *s < total);
+    let still = layer != Layer::Live;
+    let playing = layer.playing(model, total);
     if let Some(s) = playing {
         let (x0, x1) = (px(view.phase(s)), px(view.cell_end(s)));
         fill_rect(pixmap, x0, p[1], x1 - x0, ph, f.glow(24));
         stroke_line(pixmap, &[(x0, p[1]), (x0, p[3])], 2.0 * sk, f.glow(150));
+    }
+    if !still {
+        // The live layer: the playing step's bar alone, lit.
+        if let Some(s) = playing.filter(|s| v.kind(*s as i64) == StepKind::Note) {
+            let level = match ui.layer {
+                ArpLayer::Pitch => Some(f64::from(v.velocity_at(s as i64)) / 100.0),
+                ArpLayer::Velocity => {
+                    let rank = v.rank_for(s as i64);
+                    (rank >= 0).then(|| view.level(rank))
+                }
+            };
+            if let Some(level) = level {
+                lane_bar(
+                    pixmap,
+                    px,
+                    py(level.clamp(0.0, 1.0)),
+                    view,
+                    s,
+                    p[3],
+                    sk,
+                    ink,
+                    1.0,
+                );
+            }
+        }
+        return;
     }
     let label = match ui.layer {
         ArpLayer::Pitch => "VEL",
@@ -344,16 +396,7 @@ pub(crate) fn draw_lane(
             continue;
         }
         let a = if hot { 1.0 } else { 0.85 * live };
-        fill_rect(pixmap, x0, y, x1 - x0, p[3] - y, c3(ink, 0.16 * a));
-        fill_rect(
-            pixmap,
-            x0 - sk,
-            y - 4.0 * sk,
-            x1 - x0 + 2.0 * sk,
-            8.0 * sk,
-            c3(ink, 0.22 * a),
-        );
-        fill_rect(pixmap, x0, y - 2.0 * sk, x1 - x0, 4.0 * sk, c3(ink, a));
+        lane_bar(pixmap, px, y, view, i, p[3], sk, ink, a);
     }
     if trace.len() >= 2 {
         stroke_line(pixmap, &trace, 5.0 * sk, c3(ink, 0.10 * live));

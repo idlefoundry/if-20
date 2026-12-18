@@ -411,3 +411,90 @@ fn a_running_arp_frame_at_1920_px_fits_in_a_60_fps_frame() {
         assert!(worst < 1000. / 60., "p95 {worst:.2} ms");
     }
 }
+
+/// The cabinets keep the ARP drawer's still layer and repaint a running playhead around it.
+/// The frames that gives are the whole frames, byte for byte, in every cabinet, and so are
+/// the windows they are blitted to at several widths: through steps, a stop and a restart,
+/// a new chord and a hovered step, each of which paints the drawer whole again.
+#[test]
+fn a_running_arp_frame_over_the_kept_still_layer_is_the_whole_frame_byte_for_byte() {
+    let params = Ms20Params::default();
+    let fx = DrawerFixture::new(&params);
+    let get = |id: &str| params.normalized_by_id(id);
+    let mut on = *fx.input().arp_params;
+    on.on = true;
+    let chord = |notes: &[u8]| {
+        let mut keys = arp_contour::KeySet::default();
+        for &n in notes {
+            keys.0[usize::from(n / 64)] |= 1 << (n % 64);
+        }
+        keys
+    };
+    let chords = [chord(&[48, 55, 60, 63, 67]), chord(&[50, 57, 62])];
+    for theme in wave4::THEMES {
+        let mut kept = PanelRenderer::new();
+        let mut whole = PanelRenderer::new();
+        for p in [&mut kept, &mut whole] {
+            p.set_theme(theme.id);
+            frozen(p);
+            p.open_drawer(ActiveDrawer::Arp);
+        }
+        let (fw, fh) = (kept.frame.width(), kept.active_h());
+        let drawer = u64::from(fw) * u64::from(fh - kept.output_y);
+        let mut windows: Vec<(u32, u32, Vec<u32>)> = [1920u32, 1280, 3840]
+            .iter()
+            .map(|&w| {
+                let h = (fh * w + 1920) / 3840;
+                (w, h, vec![0u32; (w * h) as usize])
+            })
+            .collect();
+        let (mut dirty, mut damage) = (Vec::new(), Vec::new());
+        let (mut differing, mut narrow) = (0usize, 0usize);
+        for tick in 0..40u32 {
+            let keys = chords[usize::from(tick >= 24)];
+            let mut input = fx.input();
+            input.arp_params = &on;
+            input.arp_sequence.keys = keys;
+            input.arp_sequence.down = keys;
+            input.arp_sequence.running = !(10..12).contains(&tick);
+            input.arp_sequence.total = 8;
+            input.arp_sequence.step = Some(tick % 8);
+            for p in [&mut kept, &mut whole] {
+                p.arp_ui.hovered_step = (32..34).contains(&tick).then_some(5);
+            }
+            kept.render_dirty_into(get, false, LedLevels::default(), &input, &mut dirty);
+            for (w, h, window) in &mut windows {
+                kept.blit_dirty_into(&dirty, window, *w, *h, &mut damage);
+            }
+            let area: u64 = dirty
+                .iter()
+                .map(|r| u64::from(r[2] - r[0]) * u64::from(r[3] - r[1]))
+                .sum();
+            if tick > 0 && area * 4 < drawer {
+                narrow += 1;
+            }
+            whole.render(get, false, LedLevels::default(), &input);
+            let at = |p: &PanelRenderer| p.frame.data()[..(fw * fh * 4) as usize].to_vec();
+            let (a, b) = (at(&kept), at(&whole));
+            differing += a.iter().zip(&b).filter(|(x, y)| x != y).count();
+            for (w, h, window) in &windows {
+                let mut full = vec![0u32; (*w * *h) as usize];
+                whole.blit_dirty_into(&[[0, 0, fw, fh]], &mut full, *w, *h, &mut damage);
+                let off = window.iter().zip(&full).filter(|(x, y)| x != y).count();
+                assert_eq!(
+                    off, 0,
+                    "{} tick {tick}: {off} pixels differ at {w} px",
+                    theme.id
+                );
+            }
+        }
+        eprintln!(
+            "{}: {differing} differing RGBA bytes, {narrow}/39 frames repainted around the playhead",
+            theme.id
+        );
+        assert_eq!(differing, 0, "{}", theme.id);
+        // Steps alone move the playhead over the kept layer; the stop, the restart, the
+        // chord and the hover paint the drawer whole.
+        assert!(narrow >= 28, "{}: {narrow} narrow frames", theme.id);
+    }
+}

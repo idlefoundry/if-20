@@ -277,7 +277,7 @@ pub fn draw_arp_panel(
     model: &ArpModel<'_>,
     sk: f32,
 ) {
-    draw_drawer(None, pixmap, assets, ui, model, sk, None)
+    draw_drawer(None, None, pixmap, assets, ui, model, sk, None)
 }
 
 /// The selector artwork is independent of the moving trace and step lamps.
@@ -309,6 +309,27 @@ pub(crate) enum Wells {
     Live,
 }
 
+/// Which of the glass's layers to paint. The cabinets' drawer is painted in two: what holds
+/// still while the arpeggiator runs, then over it the playing step's own marks (the playhead,
+/// its bar, its lane column and its tile). Only the second is repainted as the step moves.
+#[derive(Clone, Copy, PartialEq)]
+pub(crate) enum Layer {
+    All,
+    Still,
+    Live,
+}
+
+impl Layer {
+    /// The step to paint as playing: none in the still layer.
+    pub(crate) fn playing(self, model: &ArpModel<'_>, total: usize) -> Option<usize> {
+        let seq = model.sequence;
+        seq.step
+            .filter(|_| self != Layer::Still && seq.running && model.params.on)
+            .map(|s| s as usize)
+            .filter(|s| *s < total)
+    }
+}
+
 fn keep(cache: &mut Option<StockPlate>, pixmap: &Pixmap, key: PlateKey, oy: f32, size: [u32; 2]) {
     let image = pixmap
         .clone_rect(tiny_skia::IntRect::from_xywh(0, oy as i32, size[0], size[1]).expect("plate"))
@@ -318,6 +339,7 @@ fn keep(cache: &mut Option<StockPlate>, pixmap: &Pixmap, key: PlateKey, oy: f32,
 
 pub(crate) fn draw_drawer(
     stock: Option<&mut Option<StockPlate>>,
+    still: Option<&mut Option<Pixmap>>,
     pixmap: &mut Pixmap,
     assets: &ArpPanelAssets,
     ui: &ArpUiState,
@@ -352,8 +374,33 @@ pub(crate) fn draw_drawer(
             }
             None => fixed(pixmap),
         }
-        draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish, Wells::Live);
-        cabinet::draw_lane(pixmap, assets, ui, model, &view, sk, pack.finish);
+        cabinet::draw_lane(
+            pixmap,
+            assets,
+            ui,
+            model,
+            &view,
+            sk,
+            pack.finish,
+            Layer::Still,
+        );
+        draw_arp_display(
+            pixmap,
+            assets,
+            ui,
+            model,
+            &view,
+            sk,
+            finish,
+            false,
+            Layer::Still,
+        );
+        draw_arp_steps(pixmap, assets, ui, model, &view, sk, finish, Layer::Still);
+        if let Some(still) = still {
+            keep_still(still, pixmap, oy, size);
+        }
+        draw_live(pixmap, assets, ui, model, sk, pack, true, true);
+        return;
     } else {
         if let Some(cache) = stock {
             // Render once at the editor's actual origin. Fractional scan
@@ -399,8 +446,139 @@ pub(crate) fn draw_drawer(
         }
         draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish, Wells::All);
     }
-    draw_arp_display(pixmap, assets, ui, model, &view, sk, finish, standalone);
-    draw_arp_steps(pixmap, assets, ui, model, &view, sk, finish);
+    draw_arp_display(
+        pixmap,
+        assets,
+        ui,
+        model,
+        &view,
+        sk,
+        finish,
+        standalone,
+        Layer::All,
+    );
+    draw_arp_steps(pixmap, assets, ui, model, &view, sk, finish, Layer::All);
+}
+
+/// Keeps the cabinet drawer's still layer (the drawer's full rows) in `still`, reusing its
+/// allocation while the size holds.
+fn keep_still(still: &mut Option<Pixmap>, pixmap: &Pixmap, oy: f32, size: [u32; 2]) {
+    let start = (oy.round() as usize) * pixmap.width() as usize * 4;
+    let rows = &pixmap.data()[start..start + (size[0] * size[1]) as usize * 4];
+    match still {
+        Some(image) if image.width() == size[0] && image.height() == size[1] => {
+            image.data_mut().copy_from_slice(rows);
+        }
+        _ => {
+            let mut image = Pixmap::new(size[0], size[1]).expect("still layer");
+            image.data_mut().copy_from_slice(rows);
+            *still = Some(image);
+        }
+    }
+}
+
+/// Paints a cabinet drawer's live layer over its still one: the LOOP readout (`well`) and
+/// the playing step's column through the glass, the lane and the tiles (`column`). Each
+/// stays inside its rectangle in [`live_bounds`].
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn draw_live(
+    pixmap: &mut Pixmap,
+    assets: &ArpPanelAssets,
+    ui: &ArpUiState,
+    model: &ArpModel<'_>,
+    sk: f32,
+    pack: &crate::panel::wave4::Pack,
+    column: bool,
+    well: bool,
+) {
+    let view = ArpView::of(model);
+    let finish = Some(pack.finish);
+    if well {
+        draw_arp_wells(pixmap, assets, ui, model, &view, sk, finish, Wells::Live);
+    }
+    if column {
+        cabinet::draw_lane(
+            pixmap,
+            assets,
+            ui,
+            model,
+            &view,
+            sk,
+            pack.finish,
+            Layer::Live,
+        );
+        draw_arp_display(
+            pixmap,
+            assets,
+            ui,
+            model,
+            &view,
+            sk,
+            finish,
+            false,
+            Layer::Live,
+        );
+        draw_arp_steps(pixmap, assets, ui, model, &view, sk, finish, Layer::Live);
+    }
+}
+
+/// Where [`draw_live`] paints, in the frame's pixels: the playing step's column (empty when
+/// no step plays) and the LOOP readout.
+pub(crate) fn live_bounds(
+    assets: &ArpPanelAssets,
+    ui: &ArpUiState,
+    model: &ArpModel<'_>,
+    sk: f32,
+) -> [[u32; 4]; 2] {
+    let (ox, oy) = (ui.origin[0], ui.origin[1]);
+    let m = &assets.manifest;
+    let out = |r: [f32; 4]| -> [u32; 4] {
+        // Anti-aliased edges reach into the pixel they cross; three more for safety.
+        let lo = |v: f32| (v.floor() - 3.0).max(0.0) as u32;
+        let hi = |v: f32| (v.ceil() + 3.0).max(0.0) as u32;
+        [lo(r[0]), lo(r[1]), hi(r[2]), hi(r[3])]
+    };
+    let well = assets
+        .wells
+        .iter()
+        .find(|(w, _)| *w == ArpWell::Loop)
+        .map_or([0; 4], |(_, i)| {
+            let r = m.wells[*i].rect;
+            out([r[0] + ox, r[1] + oy, r[2] + ox, r[3] + oy])
+        });
+    let view = ArpView::of(model);
+    let Some(s) = Layer::Live.playing(model, view.total()) else {
+        return [[0; 4], well];
+    };
+    let span = |l: f32, r: f32, pad: f32| {
+        let px = |x: f64| l + x as f32 * (r - l);
+        let x0 = px(view.phase(s));
+        // A note's bar runs to its end (ties reach past the cell) and is at least 3 sk.
+        let x1 = px(view.cell_end(s)).max(px(view.end(s)).max(x0 + 3.0 * sk) + pad);
+        (x0 - pad, x1)
+    };
+    let p = [
+        m.plot[0] + ox,
+        m.plot[1] + oy,
+        m.plot[2] + ox,
+        m.plot[3] + oy,
+    ];
+    // The glass: the playhead's 6 sk glow (round caps) and the bar's 7 sk halo.
+    let (x0, x1) = span(p[0], p[2], 3.0 * sk);
+    let mut r = [x0, p[1] - 7.0 * sk, x1, p[3] + 7.0 * sk];
+    // The tile, inside the trough.
+    r[1] = r[1].min(m.steps[1] + oy);
+    r[3] = r[3].max(m.steps[3] + oy);
+    if let Some(lane) = m.lane {
+        let (x0, x1) = span(lane[0] + ox, lane[2] + ox, 2.0 * sk);
+        r = [
+            r[0].min(x0),
+            r[1].min(lane[1] + oy - 2.0 * sk),
+            r[2].max(x1),
+            r[3].max(lane[3] + oy + 2.0 * sk),
+        ];
+    }
+    [out(r), well]
 }
 
 pub(crate) fn draw_arp_buttons(
@@ -638,7 +816,9 @@ pub(crate) fn draw_arp_display(
     sk: f32,
     finish: Option<crate::panel::wave4::Finish>,
     needs_glass: bool,
+    layer: Layer,
 ) {
+    let still = layer != Layer::Live;
     let amber_ink = finish.map_or(AMBER, |f| f.lamp.into());
     let dim_ink = finish.map_or(DIM, |f| f.muted().into());
     let ivory_ink = finish.map_or(IVORY, |f| f.text.into());
@@ -674,97 +854,95 @@ pub(crate) fn draw_arp_display(
     let rail_right = p[0] - 14.0 * sk;
     let rail_room = rail_right - (m.display[0] + ox + 6.0 * sk);
 
-    if needs_glass {
-        draw_glass(pixmap, p, sk, rgba(255, 140, 40, 0.025));
-    }
+    // The still layer: the glass, its guides and the step grid.
+    if still {
+        if needs_glass {
+            draw_glass(pixmap, p, sk, rgba(255, 140, 40, 0.025));
+        }
 
-    // Horizontal pitch guide lines:
-    // - When real keys are held, show the exact held pitch collection (sorted bottom-to-top).
-    // - When no keys are held, show clean relative contour range (LOW / MID / HIGH) — never fake fixed pitches.
-    if view.preview && !velocity {
-        for (frac, lbl) in [
-            (1.0f64, Some("HIGH")),
-            (0.75, None),
-            (0.50, Some("MID")),
-            (0.25, None),
-            (0.0, Some("LOW")),
-        ] {
-            let y = py(frac);
-            let major = lbl.is_some();
-            stroke_line(
-                pixmap,
-                &[(p[0], y), (p[2], y)],
-                if major { 1.5 * sk } else { 1.0 * sk },
-                c3(grid_ink, if major { 0.36 } else { 0.18 }),
-            );
-            if let Some(name) = lbl {
-                let cell = fit_cell(name, rail_room, rail_cell * 0.9);
-                text_right(pixmap, name, rail_right, y, cell, c3(dim_ink, 0.78));
+        // Horizontal pitch guide lines:
+        // - When real keys are held, show the exact held pitch collection (sorted bottom-to-top).
+        // - When no keys are held, show clean relative contour range (LOW / MID / HIGH) — never fake fixed pitches.
+        if view.preview && !velocity {
+            for (frac, lbl) in [
+                (1.0f64, Some("HIGH")),
+                (0.75, None),
+                (0.50, Some("MID")),
+                (0.25, None),
+                (0.0, Some("LOW")),
+            ] {
+                let y = py(frac);
+                let major = lbl.is_some();
+                stroke_line(
+                    pixmap,
+                    &[(p[0], y), (p[2], y)],
+                    if major { 1.5 * sk } else { 1.0 * sk },
+                    c3(grid_ink, if major { 0.36 } else { 0.18 }),
+                );
+                if let Some(name) = lbl {
+                    let cell = fit_cell(name, rail_room, rail_cell * 0.9);
+                    text_right(pixmap, name, rail_right, y, cell, c3(dim_ink, 0.78));
+                }
+            }
+        } else if !velocity {
+            let low = view.pool.pitch[0];
+            let room = if n > 1 { ph / (n - 1) as f32 } else { ph };
+            for i in 0..n {
+                let y = py(view.level(i as i32));
+                let pitch = view.pool.pitch[i];
+                let octave = i > 0 && (pitch - low).is_multiple_of(12);
+                stroke_line(
+                    pixmap,
+                    &[(p[0], y), (p[2], y)],
+                    if octave { 1.8 * sk } else { 1.2 * sk },
+                    c3(grid_ink, if octave { 0.55 } else { 0.28 } * live),
+                );
+                if octave || i == 0 || i == n - 1 || room >= 8.5 * rail_cell {
+                    let name = note_name(pitch);
+                    let cell = fit_cell(&name, rail_room, rail_cell);
+                    text_right(pixmap, &name, rail_right, y, cell, c3(dim_ink, 0.92));
+                }
             }
         }
-    } else if !velocity {
-        let low = view.pool.pitch[0];
-        let room = if n > 1 { ph / (n - 1) as f32 } else { ph };
-        for i in 0..n {
-            let y = py(view.level(i as i32));
-            let pitch = view.pool.pitch[i];
-            let octave = i > 0 && (pitch - low).is_multiple_of(12);
-            stroke_line(
-                pixmap,
-                &[(p[0], y), (p[2], y)],
-                if octave { 1.8 * sk } else { 1.2 * sk },
-                c3(grid_ink, if octave { 0.55 } else { 0.28 } * live),
-            );
-            if octave || i == 0 || i == n - 1 || room >= 8.5 * rail_cell {
-                let name = note_name(pitch);
-                let cell = fit_cell(&name, rail_room, rail_cell);
-                text_right(pixmap, &name, rail_right, y, cell, c3(dim_ink, 0.92));
+        if velocity {
+            for pct in [100.0f64, 50.0, 0.0] {
+                let y = py(pct / 100.0);
+                stroke_line(
+                    pixmap,
+                    &[(p[0], y), (p[2], y)],
+                    1.2 * sk,
+                    c3(ivory_ink, 0.16),
+                );
+                let t = format!("{pct:.0}%");
+                text_right(
+                    pixmap,
+                    &t,
+                    rail_right,
+                    y,
+                    fit_cell(&t, rail_room, rail_cell),
+                    c3(ivory_ink, 0.8),
+                );
             }
         }
-    }
-    if velocity {
-        for pct in [100.0f64, 50.0, 0.0] {
-            let y = py(pct / 100.0);
+
+        // Where each step starts; the beats stronger.
+        let (num, den) = RATE_BEATS[view.settings.rate.min(8)];
+        let beats = f64::from(num) / f64::from(den);
+        for i in 0..total {
+            let x = px(view.phase(i));
+            let b = i as f64 * beats;
+            let beat = (b - b.round()).abs() < 1e-6;
             stroke_line(
                 pixmap,
-                &[(p[0], y), (p[2], y)],
-                1.2 * sk,
-                c3(ivory_ink, 0.16),
-            );
-            let t = format!("{pct:.0}%");
-            text_right(
-                pixmap,
-                &t,
-                rail_right,
-                y,
-                fit_cell(&t, rail_room, rail_cell),
-                c3(ivory_ink, 0.8),
+                &[(x, p[1]), (x, p[3])],
+                if beat { 1.5 * sk } else { 1.0 * sk },
+                c3(grid_ink, if beat { 0.42 } else { 0.18 } * live),
             );
         }
-    }
-
-    // Where each step starts; the beats stronger.
-    let (num, den) = RATE_BEATS[view.settings.rate.min(8)];
-    let beats = f64::from(num) / f64::from(den);
-    for i in 0..total {
-        let x = px(view.phase(i));
-        let b = i as f64 * beats;
-        let beat = (b - b.round()).abs() < 1e-6;
-        stroke_line(
-            pixmap,
-            &[(x, p[1]), (x, p[3])],
-            if beat { 1.5 * sk } else { 1.0 * sk },
-            c3(grid_ink, if beat { 0.42 } else { 0.18 } * live),
-        );
     }
 
     // The playhead: the column of the step sounding.
-    let seq = model.sequence;
-    let playing = seq
-        .step
-        .filter(|_| seq.running && model.params.on)
-        .map(|s| s as usize)
-        .filter(|s| *s < total);
+    let playing = layer.playing(model, total);
     if let Some(s) = playing {
         let (x0, x1) = (px(view.phase(s)), px(view.cell_end(s)));
         fill_rect(
@@ -788,53 +966,55 @@ pub(crate) fn draw_arp_display(
             c3(hot_ink, 0.95),
         );
     }
-    if let Some(h) = ui.hovered_step.filter(|h| *h < total) {
-        let (x0, x1) = (px(view.phase(h)), px(view.cell_end(h)));
-        fill_rect(
-            pixmap,
-            x0,
-            p[1],
-            x1 - x0,
-            ph,
-            finish.map_or(rgba(255, 230, 190, 0.04), |f| c3(f.text.into(), 0.04)),
-        );
-    }
-
-    // The contour: the drawn points, or the algorithm's corners.
     let corners = view.vertices();
-    let contour: Vec<(f64, f64)> = if view.drawn() {
-        let mut shown: Vec<At> = model
-            .records
-            .pitch_points
-            .iter()
-            .map(|q| view.shown(ArpLayer::Pitch, q))
-            .collect();
-        shown.sort_by(|a, b| a.x.total_cmp(&b.x));
-        shown.iter().map(|a| (a.x, a.y)).collect()
-    } else {
-        corners.iter().map(|c| (c.1, c.2)).collect()
-    };
     let quiet = if velocity { 0.45 } else { 1.0 } * live;
-    if !contour.is_empty() {
-        let pts: Vec<(f32, f32)> = contour.iter().map(|(x, y)| (px(*x), py(*y))).collect();
-        let mut area = pts.clone();
-        area.push((p[2], p[3]));
-        area.push((p[0], p[3]));
-        if let (Some(first), Some(last)) = (pts.first().copied(), pts.last().copied()) {
-            // Hold the ends flat to the plot's edges.
-            area.insert(0, (p[0], first.1));
-            area.insert(area.len() - 2, (p[2], last.1));
+    if still {
+        if let Some(h) = ui.hovered_step.filter(|h| *h < total) {
+            let (x0, x1) = (px(view.phase(h)), px(view.cell_end(h)));
+            fill_rect(
+                pixmap,
+                x0,
+                p[1],
+                x1 - x0,
+                ph,
+                finish.map_or(rgba(255, 230, 190, 0.04), |f| c3(f.text.into(), 0.04)),
+            );
         }
-        fill_poly(pixmap, &area, c3(amber_ink, 0.07 * quiet));
-        stroke_line(pixmap, &pts, 11.0 * sk, c3(amber_ink, 0.12 * quiet));
-        stroke_line(pixmap, &pts, 5.5 * sk, c3(amber_ink, 0.22 * quiet));
-        stroke_line(pixmap, &pts, 2.2 * sk, c3(amber_ink, 0.95 * quiet));
-    }
 
-    // What plays: when keys are held, glowing quantized bars on the live pitch collection;
-    // when no keys are held, subtle sampling ticks along the continuous curve.
+        // The contour: the drawn points, or the algorithm's corners.
+        let contour: Vec<(f64, f64)> = if view.drawn() {
+            let mut shown: Vec<At> = model
+                .records
+                .pitch_points
+                .iter()
+                .map(|q| view.shown(ArpLayer::Pitch, q))
+                .collect();
+            shown.sort_by(|a, b| a.x.total_cmp(&b.x));
+            shown.iter().map(|a| (a.x, a.y)).collect()
+        } else {
+            corners.iter().map(|c| (c.1, c.2)).collect()
+        };
+        if !contour.is_empty() {
+            let pts: Vec<(f32, f32)> = contour.iter().map(|(x, y)| (px(*x), py(*y))).collect();
+            let mut area = pts.clone();
+            area.push((p[2], p[3]));
+            area.push((p[0], p[3]));
+            if let (Some(first), Some(last)) = (pts.first().copied(), pts.last().copied()) {
+                // Hold the ends flat to the plot's edges.
+                area.insert(0, (p[0], first.1));
+                area.insert(area.len() - 2, (p[2], last.1));
+            }
+            fill_poly(pixmap, &area, c3(amber_ink, 0.07 * quiet));
+            stroke_line(pixmap, &pts, 11.0 * sk, c3(amber_ink, 0.12 * quiet));
+            stroke_line(pixmap, &pts, 5.5 * sk, c3(amber_ink, 0.22 * quiet));
+            stroke_line(pixmap, &pts, 2.2 * sk, c3(amber_ink, 0.95 * quiet));
+        }
+
+        // What plays: when keys are held, glowing quantized bars on the live pitch collection;
+        // when no keys are held, subtle sampling ticks along the continuous curve.
+    }
     if view.preview {
-        if !velocity {
+        if !velocity && still {
             for i in 0..total {
                 if v.kind(i as i64) != StepKind::Note {
                     continue;
@@ -883,7 +1063,8 @@ pub(crate) fn draw_arp_display(
         }
     } else {
         for i in 0..total {
-            if v.kind(i as i64) != StepKind::Note {
+            // The live layer repaints the playing step's bar alone, lit.
+            if v.kind(i as i64) != StepKind::Note || (!still && playing != Some(i)) {
                 continue;
             }
             let rank = v.rank_for(i as i64);
@@ -918,6 +1099,9 @@ pub(crate) fn draw_arp_display(
         }
     }
 
+    if !still {
+        return;
+    }
     let handle = |pix: &mut Pixmap, at: At, on: bool, filled: bool, ink: (u8, u8, u8)| {
         let r = if on { 8.5 } else { 6.5 } * sk;
         let (x, y) = (px(at.x), py(at.y));
@@ -1061,6 +1245,7 @@ pub(crate) fn draw_arp_steps(
     view: &ArpView<'_>,
     sk: f32,
     finish: Option<crate::panel::wave4::Finish>,
+    layer: Layer,
 ) {
     let amber_ink = finish.map_or(AMBER, |f| f.lamp.into());
     let dim_ink = finish.map_or(DIM, |f| f.muted().into());
@@ -1082,14 +1267,14 @@ pub(crate) fn draw_arp_steps(
     let pw = p[1] - p[0];
     let v = view.view();
     let total = view.total();
-    let seq = model.sequence;
-    let playing = seq
-        .step
-        .filter(|_| seq.running && model.params.on)
-        .map(|s| s as usize);
+    let playing = layer.playing(model, total);
     let gap = if total > 32 { 1.5 } else { 3.0 } * sk;
     let (y, h) = (s[0] + 6.0 * sk, s[1] - s[0] - 12.0 * sk);
     for i in 0..total {
+        // The live layer repaints the playing step's tile alone, lit.
+        if layer == Layer::Live && playing != Some(i) {
+            continue;
+        }
         let x0 = p[0] + view.phase(i) as f32 * pw;
         let x1 = p[0] + view.cell_end(i) as f32 * pw;
         let (x, w) = (x0 + gap, (x1 - x0 - 2.0 * gap).max(2.0));
