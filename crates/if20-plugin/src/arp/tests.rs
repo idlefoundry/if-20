@@ -385,7 +385,7 @@ fn the_watch_reads_back_what_was_published() {
 }
 
 #[test]
-fn params_map_to_ohrs_settings() {
+fn params_map_to_contour_settings() {
     let def = ArpParamsValues::default().to_contour_settings();
     assert_eq!((def.shape, def.octaves, def.steps), (Shape::Drawn, 1, 8));
     let mut p = ArpParamsValues::default();
