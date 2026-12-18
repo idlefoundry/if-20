@@ -303,6 +303,22 @@ impl Default for LedLevels {
 /// Face-space inclusive-exclusive bounding box `[x0, y0, x1, y1]`.
 pub type FaceRect = [u32; 4];
 
+/// Everything the cabinet ARP drawer's still layer is painted from: the arpeggiator's
+/// signature without its step, the keys, the pointer, the placement and the cabinet.
+#[derive(Clone, Copy, PartialEq)]
+struct ArpStillKey {
+    sig: u64,
+    keys: arp_contour::KeySet,
+    down: arp_contour::KeySet,
+    hover: Option<ArpHover>,
+    point: Option<i64>,
+    step: Option<usize>,
+    origin: [u32; 2],
+    scale: u32,
+    frame: [u32; 2],
+    pack: usize,
+}
+
 pub struct PanelRenderer {
     pub manifest: Manifest,
     face: Pixmap,
@@ -366,12 +382,21 @@ pub struct PanelRenderer {
     prev_scope_sig: u64,
     lfo_backing: Option<crate::lfo::Backing>,
     stock_arp: Option<crate::arp::StockPlate>,
+    /// The cabinet ARP drawer's still layer (everything but the playing step's marks) and
+    /// what it was painted for. While it holds, a running playhead repaints only the columns
+    /// it leaves and enters, and the LOOP readout, over it.
+    arp_still: Option<Pixmap>,
+    arp_still_key: Option<ArpStillKey>,
+    /// Where the live layer was painted: the playing step's column and the LOOP readout.
+    prev_arp_live: [FaceRect; 2],
     prev_lfo_view: Option<LfoViewState>,
     prev_arp_sig: u64,
     prev_arp_keys: arp_contour::KeySet,
     prev_down: arp_contour::KeySet,
     prev_arp_hover: Option<ArpHover>,
     prev_arp_point: Option<i64>,
+    /// The arpeggiator was playing at the last frame (its tab's glow behind other drawers).
+    prev_arp_running: bool,
     prev_lfo_drag: Option<(usize, [i32; 2])>,
     prev_lfo_popup: Option<LfoModTarget>,
     prev_lfo_popup_hover: Option<PopupHit>,
@@ -1178,12 +1203,16 @@ impl PanelRenderer {
             prev_scope_sig: 0,
             lfo_backing: None,
             stock_arp: None,
+            arp_still: None,
+            arp_still_key: None,
+            prev_arp_live: [[0; 4]; 2],
             prev_lfo_view: None,
             prev_arp_sig: 0,
             prev_arp_keys: arp_contour::KeySet::default(),
             prev_down: arp_contour::KeySet::default(),
             prev_arp_hover: None,
             prev_arp_point: None,
+            prev_arp_running: false,
             prev_lfo_drag: None,
             prev_lfo_popup: None,
             prev_lfo_popup_hover: None,
@@ -1287,6 +1316,23 @@ impl PanelRenderer {
             anchor.r += 60.;
         }
         Some(anchor)
+    }
+
+    /// Opening a drawer from the rail: whatever floated over the old one (the preset
+    /// browser, its settings card, an LFO popup, a hover) closes, so the new drawer is the
+    /// only thing drawn and hit below the rail.
+    pub fn open_drawer(&mut self, drawer: ActiveDrawer) {
+        self.preset_menu_open = false;
+        self.settings_open = false;
+        self.preset_hover = None;
+        self.lfo_popup = None;
+        self.lfo_popup_hover = None;
+        // The pointer left the old drawer for the rail: no ARP control or step stays lit
+        // when ARP opens again (the next move hit-tests afresh).
+        self.arp_ui.hover = None;
+        self.arp_ui.hovered_step = None;
+        self.active_drawer = drawer;
+        self.invalidate_all();
     }
 
     pub fn invalidate_all(&mut self) {
@@ -2098,17 +2144,54 @@ impl PanelRenderer {
                 | ((ap.steps as u32) << 16)
                 | ((ap.octaves as u32) << 22),
         );
-        mix_u32(&mut arp_sig, (ap.gate * 1000.0).round() as u32);
-        mix_u32(&mut arp_sig, (ap.swing * 1000.0).round() as u32);
+        // Exact bits (with -0.0 as 0.0): a quantized key misses a turn across a readout's
+        // rounding boundary and keeps a stale still layer.
+        mix_u32(&mut arp_sig, (ap.gate + 0.0).to_bits());
+        mix_u32(&mut arp_sig, (ap.swing + 0.0).to_bits());
         let aseq = drawer_in.arp_sequence;
         mix_u32(&mut arp_sig, (aseq.running as u32) | (aseq.total << 1));
-        mix_u32(&mut arp_sig, aseq.step.unwrap_or(u32::MAX));
         mix_u32(
             &mut arp_sig,
             (self.arp_ui.draw as u32) | ((self.arp_ui.layer as u32) << 1),
         );
         mix_u32(&mut arp_sig, self.arp_ui.hovered_step.unwrap_or(999) as u32);
         let arp_hover = self.arp_ui.visual_hover();
+        let arp_still_key = ArpStillKey {
+            sig: arp_sig,
+            keys: aseq.keys,
+            down: aseq.down,
+            hover: arp_hover,
+            point: self.arp_ui.point,
+            step: self.arp_ui.step,
+            origin: self.arp_ui.origin.map(f32::to_bits),
+            scale: sk.to_bits(),
+            frame: [self.frame.width(), self.frame.height()],
+            pack: self
+                .wave
+                .as_ref()
+                .map_or(0, |p| std::sync::Arc::as_ptr(p) as usize),
+        };
+        mix_u32(&mut arp_sig, aseq.step.unwrap_or(u32::MAX));
+        // The cabinets keep the drawer's still layer: while it holds, only the playing
+        // step's marks move.
+        let arp_model = ArpModel {
+            params: drawer_in.arp_params,
+            records: drawer_in.arp_records,
+            sequence: drawer_in.arp_sequence,
+        };
+        let arp_cabinet = self.active_drawer == ActiveDrawer::Arp && self.wave.is_some();
+        if !arp_cabinet {
+            self.arp_still = None;
+            self.arp_still_key = None;
+        }
+        let arp_live = if arp_cabinet {
+            crate::arp::live_bounds(&self.arp, &self.arp_ui, &arp_model, sk)
+                .map(|r| [r[0].min(fw), r[1].min(fh), r[2].min(fw), r[3].min(fh)])
+        } else {
+            [[0; 4]; 2]
+        };
+        let arp_fast =
+            arp_cabinet && self.arp_still.is_some() && self.arp_still_key == Some(arp_still_key);
 
         let cur_lfo_drag = self
             .lfo_drag
@@ -2263,6 +2346,17 @@ impl PanelRenderer {
                         dirty.push(drawer_rect);
                     }
                 }
+                ActiveDrawer::Arp if arp_fast => {
+                    // Only the step moved: the column it leaves, the one it enters and the
+                    // LOOP readout.
+                    if arp_sig != self.prev_arp_sig {
+                        for r in self.prev_arp_live.iter().chain(&arp_live) {
+                            if r[0] < r[2] && r[1] < r[3] {
+                                dirty.push(*r);
+                            }
+                        }
+                    }
+                }
                 ActiveDrawer::Arp => {
                     if arp_sig != self.prev_arp_sig
                         || aseq.keys != self.prev_arp_keys
@@ -2275,6 +2369,10 @@ impl PanelRenderer {
             }
         }
 
+        let arp_running = aseq.running && drawer_in.arp_params.on;
+        if arp_running != self.prev_arp_running && !self.full_dirty {
+            dirty.push(self.preset_bar_rect());
+        }
         if std::mem::take(&mut self.star_changed) && !self.full_dirty {
             dirty.push(star_card::DAMAGE);
         }
@@ -2364,6 +2462,11 @@ impl PanelRenderer {
                     }
                     self.scratch_elements.push(self.stereo_scope_rect());
                 }
+                // Over a kept still layer the drawer repaints any rectangle in place; only
+                // its live marks must be repainted whole.
+                ActiveDrawer::Arp if arp_fast => {
+                    self.scratch_elements.extend(arp_live);
+                }
                 ActiveDrawer::Lfo | ActiveDrawer::Arp | ActiveDrawer::Keys => {
                     self.scratch_elements.push(drawer_rect)
                 }
@@ -2430,6 +2533,8 @@ impl PanelRenderer {
         self.prev_down = aseq.down;
         self.prev_arp_hover = arp_hover;
         self.prev_arp_point = self.arp_ui.point;
+        self.prev_arp_live = arp_live;
+        self.prev_arp_running = arp_running;
         self.prev_lfo_drag = cur_lfo_drag;
         self.prev_lfo_popup = self.lfo_popup;
         self.prev_lfo_popup_hover = self.lfo_popup_hover;
@@ -2884,20 +2989,39 @@ impl PanelRenderer {
             }
             ActiveDrawer::Arp => {
                 if touches_dirty(drawer_rect) {
-                    let model = ArpModel {
-                        params: drawer_in.arp_params,
-                        records: drawer_in.arp_records,
-                        sequence: drawer_in.arp_sequence,
-                    };
-                    crate::arp::draw_drawer(
-                        Some(&mut self.stock_arp),
-                        &mut self.frame,
-                        &self.arp,
-                        &self.arp_ui,
-                        &model,
-                        sk,
-                        self.wave.as_deref(),
-                    );
+                    match (self.wave.as_deref(), self.arp_still.as_ref()) {
+                        (Some(pack), Some(still)) if arp_fast && !is_full => {
+                            // The damage inside the drawer from the still layer, then the
+                            // live marks it reaches (each damaged whole: see the elements).
+                            let oy = self.arp_ui.origin[1].round() as i32;
+                            for &d in dirty.iter() {
+                                copy_pixels(&mut self.frame, still, (0, oy), to_pk_rect(d));
+                            }
+                            crate::arp::draw_live(
+                                &mut self.frame,
+                                &self.arp,
+                                &self.arp_ui,
+                                &arp_model,
+                                sk,
+                                pack,
+                                touches_dirty(arp_live[0]),
+                                touches_dirty(arp_live[1]),
+                            );
+                        }
+                        _ => {
+                            crate::arp::draw_drawer(
+                                Some(&mut self.stock_arp),
+                                arp_cabinet.then_some(&mut self.arp_still),
+                                &mut self.frame,
+                                &self.arp,
+                                &self.arp_ui,
+                                &arp_model,
+                                sk,
+                                self.wave.as_deref(),
+                            );
+                            self.arp_still_key = arp_cabinet.then_some(arp_still_key);
+                        }
+                    }
                 }
             }
         }
@@ -2979,6 +3103,7 @@ impl PanelRenderer {
                 midi_learn,
                 message: self.vfd_message.as_deref(),
                 accent: self.accent,
+                arp_running: aseq.running && drawer_in.arp_params.on,
             };
             if let Some(p) = &self.wave {
                 p.draw_rail(&mut self.frame, &self.output.manifest.bar, &view, sk);
@@ -4417,6 +4542,9 @@ mod theme_tests;
 
 #[cfg(test)]
 mod drawer_tests;
+
+#[cfg(test)]
+mod arp_drawer_tests;
 
 #[cfg(test)]
 mod tests {

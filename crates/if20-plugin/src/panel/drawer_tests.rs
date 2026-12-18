@@ -376,6 +376,7 @@ fn stock_drawer_caches_follow_live_controls_and_hover() {
         crate::arp::draw_arp_panel(&mut direct, &p.arp, &p.arp_ui, &model, sk);
         crate::arp::draw_drawer(
             Some(&mut p.stock_arp),
+            None,
             &mut p.frame,
             &p.arp,
             &p.arp_ui,

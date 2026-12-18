@@ -16,27 +16,30 @@ ms20-circuit = { path = "crates/ms20-circuit" }
 # CA-72's P1 parity): the ngspice runner and analysis the labs share, the real-time circuit
 # engine (K-CIRCUIT, with K-CIRCUIT-OTA), the kit's nih-plug, baseview and softbuffer, the
 # stereo stage (K6/K7), the voice workers (K-POOL), MIDI Learn (K3) and pixel compositing
-# (`plugin-kit-pixels`). The commit is the kit's Apache-2.0 `main` (`2052ab55`). A fix to any
+# (`plugin-kit-pixels`). The commit is the kit's Apache-2.0 `main` (`13fb63f9`). A fix to any
 # of them is made there, never here; moving the pin moves every crate together.
-plugin-kit-spice = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-analysis = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-stereo = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-pool = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-learn = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-pixels = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868", default-features = false }
-baseview = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868", default-features = false }
+plugin-kit-spice = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-analysis = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-circuit = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-stereo = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-pool = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-learn = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-pixels = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+nih_plug = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c", default-features = false }
+baseview = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+softbuffer = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c", default-features = false }
 # Skin packs (K-SKIN-PACK), read as untrusted input, at the same commit as every crate above.
-plugin-kit-skin-pack = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
+plugin-kit-skin-pack = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
 # The desktop application's audio, MIDI, device settings and saved session (the kit's nih-plug
 # `standalone-production` feature builds on it), at the same commit as every crate above.
-plugin-kit-standalone = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
+plugin-kit-standalone = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
 # Update checks (K-UPDATE) and AI agents over MCP (K-AGENT), at the same commit as every crate above.
-plugin-kit-update = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-settings = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
-plugin-kit-agent = { git = "https://github.com/idlefoundry/plugin-kit", rev = "2052ab554a3c2dda247a6d3058c9c94fb87cb868" }
+plugin-kit-update = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-settings = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+plugin-kit-agent = { git = "https://github.com/idlefoundry/plugin-kit", rev = "13fb63f9cd436faa97669590696412b6826f289c" }
+# The arpeggiator's kernel, pattern and records, shared with the other instruments that pin the
+# same revision so they play the same notes.
+arp-contour = { git = "https://github.com/idlefoundry/arp-contour", rev = "a8ada20458e09f67f8c6ee83d952a98a7c4373a8" }
 libm = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }

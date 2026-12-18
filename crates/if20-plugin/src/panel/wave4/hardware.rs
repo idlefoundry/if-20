@@ -57,8 +57,27 @@ fn accidental(key: Pixmap, down: bool) -> Pixmap {
     out
 }
 
+// A cap that does nothing just now (the ARP drawer's AUTO, SKIP and WAIT under a drawn
+// shape): the finish's own cap, sunk part way into its display glass, so it stays the
+// cabinet's colour and only reads as set back.
+fn recessed(cap: &Pixmap, glass: [u8; 3], depth: f32) -> Pixmap {
+    let mut out = cap.clone();
+    for px in out.data_mut().chunks_exact_mut(4) {
+        let alpha = f32::from(px[3]);
+        for (c, g) in px[..3].iter_mut().zip(glass) {
+            let v = f32::from(*c);
+            *c = (v + (f32::from(g) * alpha / 255. - v) * depth)
+                .round()
+                .clamp(0., alpha) as u8;
+        }
+    }
+    out
+}
+
 impl Hardware {
-    pub(super) fn load(bytes: &[u8]) -> Self {
+    /// `finish` recolours the two set-back caps: the sheet's own are one neutral grey for
+    /// every cabinet.
+    pub(super) fn load(bytes: &[u8], finish: Finish) -> Self {
         let sheet = Pixmap::decode_png(bytes).expect("drawer hardware");
         assert_eq!((sheet.width(), sheet.height()), (1792, 1024));
         let cut = |x, y, w, h| {
@@ -75,7 +94,15 @@ impl Hardware {
             wheels: std::array::from_fn(|i| {
                 cut(384 + 128 * (i % 11) as i32, 256 * (i / 11) as i32, 128, 256)
             }),
-            caps: std::array::from_fn(|i| cut(i as i32 * 240, 780, 240, 112)),
+            caps: {
+                let cap = |i: i32| cut(i * 240, 780, 240, 112);
+                let (off, on) = (cap(0), cap(2));
+                let (dim_off, dim_on) = (
+                    recessed(&off, finish.glass, 0.42),
+                    recessed(&on, finish.glass, 0.28),
+                );
+                [off, cap(1), on, dim_off, dim_on]
+            },
             inserts: std::array::from_fn(|i| cut(1200 + i as i32 * 128, 772, 128, 128)),
             rail: cut(0, 901, 1024, 120),
             screw: cut(1056, 916, 88, 88),
@@ -90,7 +117,7 @@ impl Hardware {
     pub(super) fn jack(&self, dst: &mut Pixmap, x: f32, y: f32) {
         stamp(dst, &self.inserts[0], [x - 38., y - 38., x + 38., y + 38.]);
     }
-    fn pilot(&self, dst: &mut Pixmap, x: f32, y: f32, on: bool) {
+    pub(super) fn pilot(&self, dst: &mut Pixmap, x: f32, y: f32, on: bool) {
         stamp(
             dst,
             &self.inserts[1 + usize::from(on)],

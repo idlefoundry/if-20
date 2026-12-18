@@ -381,3 +381,165 @@ pub fn drive_in(stall_us: u64, mode: ProcessMode) {
          (first at block {first_counted:?}):\n{first}"
     );
 }
+
+/// `process` with the arpeggiator running a drawn contour over a held chord: its rate,
+/// gate, swing, steps and octaves automated, and the drawn pitch and velocity contours,
+/// rests and ties rewritten from the editor's side between blocks (off the count), as a
+/// player drawing in the ARP drawer does. Counted as [`drive`] is.
+#[allow(dead_code)]
+pub fn drive_arp() {
+    use arp_contour::{Point, StepKind};
+    use if20_plugin::arp::default_arp_records;
+    let mut p = If20::default();
+    let params = p.params();
+    let config = BufferConfig {
+        sample_rate: RATE,
+        min_buffer_size: None,
+        max_buffer_size: BLOCK as u32,
+        process_mode: ProcessMode::Realtime,
+    };
+    assert!(p.initialize(&If20::AUDIO_IO_LAYOUTS[0], &config, &mut Init));
+    p.reset();
+    let mut c: TestProcessContext<If20> =
+        TestProcessContext::new(params.clone(), RATE, ProcessMode::Realtime);
+    c.reported.reserve(1 << 16);
+    for (id, ptr, _) in params.param_map() {
+        // SAFETY: `ptr` is one of `params`', alive here.
+        let v = unsafe { ptr.unmodulated_normalized_value() };
+        assert!(c.automate(ptr, v), "{id}");
+    }
+    let on = ptr(&params, "arp_on");
+    let shape = ptr(&params, "arp_shape");
+    let auto = ptr(&params, "arp_auto_steps");
+    let steps = ptr(&params, "arp_steps");
+    let rate = ptr(&params, "arp_rate");
+    let gate = ptr(&params, "arp_gate");
+    let swing = ptr(&params, "arp_swing");
+    let octaves = ptr(&params, "arp_octaves");
+    let rests = ptr(&params, "arp_rests_ties");
+    assert!(c.automate(on, 1.0));
+    assert!(c.automate(shape, 1.0));
+    assert!(c.automate(auto, 0.0));
+    let records = |b: usize| {
+        let mut r = default_arp_records();
+        r.set_pitch_preset(["tide", "rise", "fall", "arch", "zigzag"][b % 5])
+            .unwrap();
+        r.pitch_edited = b % 2 == 1;
+        r.velocity_points = vec![
+            Point {
+                id: 1,
+                x: 0.0,
+                y: 1.0,
+            },
+            Point {
+                id: 2,
+                x: 0.5,
+                y: 0.2 + (b % 7) as f64 / 10.0,
+            },
+            Point {
+                id: 3,
+                x: 1.0,
+                y: 0.9,
+            },
+        ];
+        r.step_states[b % 16] = StepKind::Rest;
+        r.step_states[(b + 5) % 16] = StepKind::Tie;
+        r
+    };
+    let (mut l, mut r) = (vec![0.0f32; BLOCK], vec![0.0f32; BLOCK]);
+    let mut side_l = vec![0.0f32; BLOCK];
+    let mut side_r = vec![0.0f32; BLOCK];
+    let mut sink = 0.0f32;
+    let mut stepped = 0usize;
+    let mut last_step = None;
+    let blocks = (3.0 * RATE) as usize / BLOCK;
+    let mut first_counted = None;
+    for b in 0..blocks {
+        let t = (b * 37 % BLOCK) as u32;
+        match b % 150 {
+            0 => {
+                for (k, key) in [48u8, 55, 60, 63, 67].into_iter().enumerate() {
+                    c.push_event(note(t, 0, key, true, 0.5 + 0.1 * k as f32));
+                }
+            }
+            60 => c.push_event(note(t, 0, 63, false, 0.0)),
+            75 => c.push_event(note(t, 0, 63, true, 0.9)),
+            100 => c.push_event(cc(t, 0, 64, 127)),
+            120 => {
+                for key in [48u8, 55, 60, 63, 67] {
+                    c.push_event(note(t, 0, key, false, 0.0));
+                }
+            }
+            140 => c.push_event(cc(t, 0, 64, 0)),
+            _ => {}
+        }
+        if b % 9 == 4 {
+            assert!(c.automate(rate, ((b / 9) % 9) as f32 / 8.0));
+            assert!(c.automate(gate, ((b * 7) % 100) as f32 / 100.0));
+            assert!(c.automate(swing, ((b * 3) % 70) as f32 / 100.0));
+        }
+        if b % 23 == 11 {
+            assert!(c.automate(steps, ((b / 23) % 16) as f32 / 63.0));
+            assert!(c.automate(octaves, ((b / 23) % 4) as f32 / 3.0));
+            assert!(c.automate(rests, ((b / 23) % 2) as f32));
+        }
+        // The editor's drawing, stored from its own thread (off the count).
+        if b % 7 == 3 {
+            p.ms20_params().arp_records.set_records(records(b));
+        }
+        let mut buffer = Buffer::default();
+        let mut side = Buffer::default();
+        // SAFETY: every slice is BLOCK long and outlives `process`.
+        unsafe {
+            buffer.set_slices(BLOCK, |s| {
+                s.clear();
+                s.push(&mut l);
+                s.push(&mut r);
+            });
+            side.set_slices(BLOCK, |s| {
+                s.clear();
+                s.push(&mut side_l);
+                s.push(&mut side_r);
+            });
+        }
+        let mut inputs = [side];
+        let mut aux = AuxiliaryBuffers {
+            inputs: &mut inputs,
+            outputs: &mut [],
+        };
+        HERE.with(|h| h.set(true));
+        ARMED.store(true, Ordering::SeqCst);
+        p.process(&mut buffer, &mut aux, &mut c);
+        ARMED.store(false, Ordering::SeqCst);
+        HERE.with(|h| h.set(false));
+        if first_counted.is_none()
+            && ALLOCS.load(Ordering::SeqCst) + FREES.load(Ordering::SeqCst) > 0
+        {
+            first_counted = Some(b);
+        }
+        drop(buffer);
+        sink += l.iter().chain(&r).map(|x| x.abs()).sum::<f32>();
+        assert!(l.iter().chain(&r).all(|x| x.is_finite()), "block {b}");
+        let seq = p.shared_ui().arp_watch.read();
+        if seq.running && seq.step.is_some() && seq.step != last_step {
+            stepped += 1;
+            last_step = seq.step;
+        }
+    }
+    assert!(sink > 0.0, "the plug-in made no sound");
+    eprintln!("ARP steps seen under the count: {stepped}");
+    assert!(
+        stepped >= 16,
+        "the arpeggiator stepped only {stepped} times"
+    );
+    let allocs = ALLOCS.load(Ordering::SeqCst);
+    let frees = FREES.load(Ordering::SeqCst);
+    let bytes = ALLOC_BYTES.load(Ordering::SeqCst);
+    let first = FIRST.lock().unwrap().clone().unwrap_or_default();
+    eprintln!("ARP audio thread: {allocs} allocations, {bytes} B, {frees} frees");
+    assert!(
+        allocs == 0 && frees == 0 && bytes == 0,
+        "the audio thread allocated {bytes} B in {allocs} allocations and freed {frees} times \
+         (first at block {first_counted:?}):\n{first}"
+    );
+}
