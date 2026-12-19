@@ -2948,6 +2948,38 @@ mod tests {
     }
 
     #[test]
+    fn resonant_polyphony_allocates_nothing() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut panel = saw_panel(0.68, 0.9);
+        panel.high_pass.peak = 0.9;
+        panel.high_pass.cutoff = 0.37;
+        panel.low_pass.modulation_depth = 0.4;
+        let mut patch = PatchMatrix::new();
+        patch.connect(OutJack::MgTri, InJack::LpCv);
+        patch.connect(OutJack::Eg1Out, InJack::HpCv);
+        let mut buf = [0.0; 513];
+        for rate in [44_100.0, 48_000.0, 96_000.0] {
+            let voice = Voice::new_poly(&panel, &cal, rate).unwrap();
+            for n in [1, 4, 8] {
+                let mut voices = vec![voice.clone(); n];
+                let before = audit::count();
+                for (i, v) in voices.iter_mut().enumerate() {
+                    v.note_on(48 + i as u8 * 3);
+                }
+                for len in [1, 7, 64, 128, 129, 513] {
+                    for v in &mut voices {
+                        v.process_block(&mut buf[..len]).unwrap();
+                        v.set_patch(patch);
+                        v.process_block(&mut buf[..len]).unwrap();
+                        v.set_patch(PatchMatrix::new());
+                    }
+                }
+                assert_eq!(audit::count() - before, 0, "{n} voices at {rate} Hz");
+            }
+        }
+    }
+
+    #[test]
     fn process_block_matches_step_bit_exact_and_zero_allocs() {
         let cal = Calibration::REFERENCE_2026_11_23;
         let mut panel = saw_panel(0.65, 0.55);
