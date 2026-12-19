@@ -344,10 +344,10 @@ fn rate_change_sweep(cal: Calibration, read: Read) {
     let Some(ng) = ngspice() else { return };
     let k = knots();
     let seconds = 1.0;
-    let v = if read == Read::LpOut {
-        "v(lp_out)"
-    } else {
-        "v(signal_output)"
+    let (v, sweep_ceiling) = match read {
+        Read::LpOut => ("v(lp_out)", 1.25),
+        Read::SignalOut => ("v(signal_output)", 1.0),
+        Read::HpOut => panic!("this sweep qualifies LP OUT and SIGNAL OUT"),
     };
     for peak in [0.7, 1.0] {
         let p = sweep_panel(peak);
@@ -410,11 +410,12 @@ fn rate_change_sweep(cal: Calibration, read: Read) {
         // Found 0.95 dB at PEAK 7. At PEAK 10 the filter oscillates above the band (33 kHz in
         // ngspice, locked to the step at either rate) and no rate follows ngspice's level (34.4
         // dB, 32.9 held at twice, 20.4 at four times): a recorded shortfall, held at its size.
-        let ceiling = match (peak < 0.9, read) {
-            (true, Read::SignalOut) => 1.0,
-            (true, Read::LpOut) => 1.25,
-            (false, _) if cal.build.vca == Vca::Klm307 => 37.0,
-            (false, _) => 35.0,
+        let ceiling = if peak < 0.9 {
+            sweep_ceiling
+        } else if cal.build.vca == Vca::Klm307 {
+            37.0
+        } else {
+            35.0
         };
         assert!(worst[0] < ceiling, "{worst:?}");
     }

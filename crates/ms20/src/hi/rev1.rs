@@ -5909,6 +5909,8 @@ pub enum Read {
     SignalOut,
     /// LP OUT, the low-pass's output loaded by the build's VCA ([`vca_input`]), for studies.
     LpOut,
+    /// HP OUT, the high-pass's output with the rest of the circuit connected.
+    HpOut,
 }
 
 impl Read {
@@ -5917,6 +5919,7 @@ impl Read {
         match self {
             Read::SignalOut => 2,
             Read::LpOut => 1,
+            Read::HpOut => 0,
         }
     }
 }
@@ -5983,10 +5986,10 @@ impl Path {
 
     /// The output the path reads.
     pub fn read(&self) -> Read {
-        if self.read == Read::LpOut.index() {
-            Read::LpOut
-        } else {
-            Read::SignalOut
+        match self.read {
+            0 => Read::HpOut,
+            1 => Read::LpOut,
+            _ => Read::SignalOut,
         }
     }
 
