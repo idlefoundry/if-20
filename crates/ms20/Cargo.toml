@@ -16,6 +16,7 @@ plugin-kit-circuit.workspace = true
 libc = "0.2"
 ms20-lab = { path = "../ms20-lab" }
 plugin-kit-spice.workspace = true
+sha2.workspace = true
 
 [lints]
 workspace = true

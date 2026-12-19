@@ -27,6 +27,12 @@ fn deck(panel: &Panel, c5: C5, source: &str) -> Result<String, String> {
     s.push_str(".save v(vp) v(vn) v(raw) v(esp_input) v(esp_first) v(esp_amplifier) v(esp_amplifier_out) v(esp_hp_feed) v(esp_hp_out) v(esp_lp_one) v(esp_lp_two) v(esp_filter_out) v(esp_peak) v(esp_envelope_raw) v(esp_envelope_out) v(esp_trigger_out) v(esp_cv_out) v(esp_zero_out) v(esp_inverted_out) v(esp_fv_pulse) v(esp_fv_reference) v(esp_fv_storage) v(esp_logic_12)\n");
     Ok(s)
 }
+/// The isolated processor's bench with `source` (one or more SPICE source lines driving
+/// `esp_input`), for transients driven by arbitrary waveforms (the SPICE-to-neural dataset,
+/// `ms20`'s `spice_neural_dataset` example). Saves the same vectors as the lab's own runs.
+pub fn transient_deck(panel: &Panel, c5: C5, source: &str) -> Result<String, String> {
+    deck(panel, c5, source)
+}
 pub fn ac(ng: &Ngspice, panel: &Panel, c5: C5, root: &Path) -> Result<Plot, String> {
     let s = deck(panel, c5, "v_fixture_signal esp_input 0 DC 0 AC 1")?;
     let mut p = aux::run_esp_cached(ng, &s, &["ac dec 200 1 100000"], root)?;
