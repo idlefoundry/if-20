@@ -228,6 +228,14 @@ fn exp_anchor_refill(v: f64, inv_vt: f64, scale: f64, v_ref: &mut f64, val_ref: 
     val
 }
 
+// Peak scans start at +0.0 and cannot produce NaN. A single comparison
+// ignores a NaN input just as peak.max(v.abs()) does for that accumulator.
+#[inline(always)]
+fn max_abs(peak: f64, v: f64) -> f64 {
+    let a = v.abs();
+    if a > peak { a } else { peak }
+}
+
 /// Hardware fused multiply-add when the target has native single-instruction FMA (`aarch64` or
 /// x86_64 with `+fma`), falling back to separate multiply + add on baseline x86_64 so we never
 /// incur a slow software `libm::fma` call.
@@ -283,13 +291,14 @@ pub(crate) fn dot8(a: &[f64], b: &[f64]) -> f64 {
     (s0 + s1) + (s2 + s3)
 }
 
-/// Evaluates `scale * exp(v * inv_vt)` via a degree-8 Taylor shift about the last cached anchor
-/// when `|(v - v_ref) * inv_vt| <= 0.08` (relative error `< 4e-16`, zero external calls on hit).
-#[inline]
-fn exp_anchor(v: f64, inv_vt: f64, scale: f64, v_ref: &mut f64, val_ref: &mut f64) -> f64 {
-    let du = (v - *v_ref) * inv_vt;
-    if du.abs() <= 0.08 {
-        let e = fma(
+const SHIFT_LIMIT: f64 = 0.08;
+
+// Keep the same Horner order for scalar and paired junctions.
+#[inline(always)]
+fn exp_shift(du: f64) -> f64 {
+    fma(
+        du,
+        fma(
             du,
             fma(
                 du,
@@ -299,22 +308,28 @@ fn exp_anchor(v: f64, inv_vt: f64, scale: f64, v_ref: &mut f64, val_ref: &mut f6
                         du,
                         fma(
                             du,
-                            fma(
-                                du,
-                                fma(du, fma(du, 1.0 / 40_320.0, 1.0 / 5_040.0), 1.0 / 720.0),
-                                1.0 / 120.0,
-                            ),
-                            1.0 / 24.0,
+                            fma(du, fma(du, 1.0 / 40_320.0, 1.0 / 5_040.0), 1.0 / 720.0),
+                            1.0 / 120.0,
                         ),
-                        1.0 / 6.0,
+                        1.0 / 24.0,
                     ),
-                    0.5,
+                    1.0 / 6.0,
                 ),
-                1.0,
+                0.5,
             ),
             1.0,
-        );
-        *val_ref * e
+        ),
+        1.0,
+    )
+}
+
+/// Evaluates `scale * exp(v * inv_vt)` via a degree-8 Taylor shift about the last cached anchor
+/// when `|(v - v_ref) * inv_vt| <= 0.08` (relative error `< 4e-16`, zero external calls on hit).
+#[inline]
+fn exp_anchor(v: f64, inv_vt: f64, scale: f64, v_ref: &mut f64, val_ref: &mut f64) -> f64 {
+    let du = (v - *v_ref) * inv_vt;
+    if du.abs() <= SHIFT_LIMIT {
+        *val_ref * exp_shift(du)
     } else {
         exp_anchor_refill(v, inv_vt, scale, v_ref, val_ref)
     }
@@ -894,6 +909,38 @@ impl FastBjt {
         )
     }
 
+    #[inline(always)]
+    fn junctions(&mut self, vbe: f64, vbc: f64) -> ((f64, f64), (f64, f64)) {
+        // When both anchors are valid, expose the two independent Horner chains
+        // together. Otherwise each junction still makes its own choice between
+        // Taylor shift, anchor refill and the reverse-bias cubic.
+        let de = (vbe - self.be_v_ref) * self.inv_vt;
+        let dc = (vbc - self.bc_v_ref) * self.inv_vt;
+        if (vbe >= self.neg3_vt)
+            & (vbc >= self.neg3_vt)
+            & (de.abs() <= SHIFT_LIMIT)
+            & (dc.abs() <= SHIFT_LIMIT)
+        {
+            let be = self.be_iev_ref * exp_shift(de);
+            let bc = self.bc_iev_ref * exp_shift(dc);
+            (
+                (be - self.is, be * self.inv_vt),
+                (bc - self.is, bc * self.inv_vt),
+            )
+        } else {
+            self.junctions_slow(vbe, vbc)
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn junctions_slow(&mut self, vbe: f64, vbc: f64) -> ((f64, f64), (f64, f64)) {
+        (
+            self.junction_be_anchored(vbe),
+            self.junction_bc_anchored(vbc),
+        )
+    }
+
     #[inline(never)]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn eval_compact_anchored(
@@ -907,8 +954,17 @@ impl FastBjt {
         vbc: f64,
         y: &mut [f64; 2],
     ) -> [[f64; 2]; 2] {
-        let (cbe, gbe) = self.junction_be_anchored(vbe);
-        let (cbc, gbc) = self.junction_bc_anchored(vbc);
+        // The joint guard pays off with the separate multiply/add chains on
+        // baseline x86-64. Keep independent checks for the shorter FMA chains.
+        let ((cbe, gbe), (cbc, gbc)) =
+            if cfg!(all(target_arch = "x86_64", not(target_feature = "fma"))) {
+                self.junctions(vbe, vbc)
+            } else {
+                (
+                    self.junction_be_anchored(vbe),
+                    self.junction_bc_anchored(vbc),
+                )
+            };
         self.eval_body::<false>(
             c,
             hq0,
@@ -2419,7 +2475,7 @@ impl Block<8, 6, 4, 2> {
                     self.refactor_hp_and_solve(&jac, &p, &mut r);
                 }
             }
-            let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let big = r.iter().copied().fold(0.0, max_abs);
             if big > self.limit {
                 let s = self.limit / big;
                 r.iter_mut().for_each(|v| *v *= s);
@@ -2498,8 +2554,8 @@ impl Block<8, 6, 4, 2> {
         } else {
             let (mut e0, mut e1) = (0.0f64, 0.0f64);
             for i in 0..6 {
-                e0 = e0.max((p[i] - self.p1[i]).abs());
-                e1 = e1.max((p[i] - 2.0 * self.p1[i] + self.p2[i]).abs());
+                e0 = max_abs(e0, p[i] - self.p1[i]);
+                e1 = max_abs(e1, p[i] - 2.0 * self.p1[i] + self.p2[i]);
             }
             let mut best = if e1 < e0 { 1u8 } else { 0u8 };
             let best_e = if e1 < e0 { e1 } else { e0 };
@@ -4291,7 +4347,7 @@ impl Klm307Stage {
                 }
             }
 
-            let big = r.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+            let big = r.iter().copied().fold(0.0, max_abs);
             if big > b.limit {
                 let s = b.limit / big;
                 r.iter_mut().for_each(|v| *v *= s);
@@ -4367,8 +4423,8 @@ impl Klm307Stage {
         } else {
             let (mut e0, mut e1) = (0.0f64, 0.0f64);
             for i in 0..10 {
-                e0 = e0.max((p[i] - b.p1[i]).abs());
-                e1 = e1.max((p[i] - 2.0 * b.p1[i] + b.p2[i]).abs());
+                e0 = max_abs(e0, p[i] - b.p1[i]);
+                e1 = max_abs(e1, p[i] - 2.0 * b.p1[i] + b.p2[i]);
             }
             let mut best = if e1 < e0 { 1u8 } else { 0u8 };
             let best_e = if e1 < e0 { e1 } else { e0 };
@@ -6356,6 +6412,60 @@ mod tests {
 
     /// The calibration with the KLM-307's VCA, on which its joined block was accepted.
     const NEW: Calibration = Calibration::REFERENCE_2026_11_23;
+
+    #[test]
+    fn peak_scan_matches_float_max() {
+        let mut peak = 0.0;
+        let mut reference = 0.0_f64;
+        for x in [
+            -0.0_f64,
+            f64::NAN,
+            -1e-9,
+            1.0,
+            -1.0,
+            -2.0,
+            f64::NAN,
+            f64::NEG_INFINITY,
+        ] {
+            peak = max_abs(peak, x);
+            reference = reference.max(x.abs());
+            assert_eq!(peak.to_bits(), reference.to_bits());
+        }
+    }
+
+    #[test]
+    fn paired_junctions_match_independent_anchors() {
+        let mut paired = FastBjt::new(&md::Q2SC945);
+        let mut scalar = paired;
+        let edge = paired.neg3_vt;
+        let delta = SHIFT_LIMIT / paired.inv_vt;
+        for (vbe, vbc) in [
+            (0.0, -0.0), // cold
+            (delta.next_down(), -delta.next_down()),
+            (delta.next_up(), 0.0), // one refill
+            (delta, 0.56),
+            (0.62, 0.54),
+            (0.621, 0.539), // two hits
+            (edge, edge),
+            (edge.next_down(), edge.next_up()),
+            (0.64, -0.5),
+            (-0.5, 0.64),
+            (0.64, 0.64),
+        ] {
+            let ((ie, ge), (ic, gc)) = paired.junctions(vbe, vbc);
+            let (ie_ref, ge_ref) = scalar.junction_be_anchored(vbe);
+            let (ic_ref, gc_ref) = scalar.junction_bc_anchored(vbc);
+            let bits = |d: &FastBjt, values: [f64; 4]| {
+                [values, [d.be_v_ref, d.bc_v_ref, d.be_iev_ref, d.bc_iev_ref]]
+                    .map(|row| row.map(f64::to_bits))
+            };
+            assert_eq!(
+                bits(&paired, [ie, ge, ic, gc]),
+                bits(&scalar, [ie_ref, ge_ref, ic_ref, gc_ref]),
+                "at {vbe}, {vbc}"
+            );
+        }
+    }
 
     /// Both calibrations render to SIGNAL OUT: the 2026-11-06 build through its early VCA's block,
     /// the 2026-11-23 build through the low-pass joined to the KLM-307's VCA; FILTER TYPE REV 2 is
