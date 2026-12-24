@@ -211,6 +211,12 @@ impl Timing {
         self.counters
     }
 
+    /// Resets C40 and the algebraic warm start to rest (zero allocations).
+    pub(super) fn reset_to_rest(&mut self) {
+        self.x = [self.attack_v, self.sustain_v, self.sustain_v, 0.0];
+        self.env = 0.0;
+    }
+
     /// Evaluate one channel and its partial derivatives in its drain and source voltages.
     /// Body junctions are evaluated by the shared device but not stamped here (see module scope).
     fn channel(
@@ -402,6 +408,14 @@ impl RateTiming {
 
     pub fn counters(&self) -> Counters {
         self.timing.counters()
+    }
+
+    /// Resets the contour predictor and C40 state to rest (zero allocations).
+    pub(super) fn reset_to_rest(&mut self) {
+        self.timing.reset_to_rest();
+        self.elapsed = 0.0;
+        self.curve = [[0.0; 4]; 2];
+        self.ready = false;
     }
 
     #[inline]

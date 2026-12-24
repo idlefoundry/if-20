@@ -618,6 +618,7 @@ impl Ms20Window {
             Ok(preset) => {
                 let setter = ParamSetter::new(self.context.as_ref());
                 apply_user_preset(&preset, &self.params, &setter);
+                self.ui.request_preset_reset();
                 Self::load_cables_into_panel(&self.params, &mut self.panel);
                 self.cables_gen = self.params.cables.generation();
                 self.panel.active_user = Some(UserPresetSummary {
@@ -792,6 +793,7 @@ impl Ms20Window {
         let i = idx % n;
         let setter = ParamSetter::new(self.context.as_ref());
         apply_preset(&self.params, &setter, &FACTORY_PRESETS[i]);
+        self.ui.request_preset_reset();
         Self::load_cables_into_panel(&self.params, &mut self.panel);
         self.cables_gen = self.params.cables.generation();
         self.params.preset_idx.store(i as u32, Ordering::Relaxed);

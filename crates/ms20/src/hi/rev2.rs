@@ -1621,6 +1621,8 @@ pub struct Blk<const S: usize, const P: usize, const Y: usize, const U: usize, c
     bo: [[f64; U]; O],
     ko: [[f64; Y]; O],
     gcap: [f64; S],
+    rest_v: [f64; S],
+    rest_p: [f64; P],
     pub h: [f64; S],
     pub h_prev: [f64; S],
     pub p1: [f64; P],
@@ -1670,6 +1672,8 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
             bo: rows(&r.bo),
             ko: rows(&r.ko),
             gcap: std::array::from_fn(|i| r.gcap[i]),
+            rest_v: [0.0; S],
+            rest_p: [0.0; P],
             h: [0.0; S],
             h_prev: [0.0; S],
             p1: [0.0; P],
@@ -1693,6 +1697,19 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
         self.ao = other.ao;
         self.bo = other.bo;
         self.ko = other.ko;
+    }
+
+    /// Resets capacitor and port histories back to the cached rest operating point
+    /// (zero allocations).
+    pub fn reset_to_rest(&mut self) {
+        for i in 0..S {
+            self.h[i] = self.gcap[i] * self.rest_v[i];
+        }
+        self.h_prev = self.h;
+        self.p1 = self.rest_p;
+        self.p2 = self.rest_p;
+        self.y = [0.0; Y];
+        self.guess = 0;
     }
 
     /// One step at inputs `u`: Newton's method on the controls, then the reads and histories.
@@ -3130,13 +3147,16 @@ impl<const S: usize, const P: usize, const Y: usize, const U: usize, const O: us
         let mut blk = Blk::new(&r, o).map_err(|e| format!("{}: {e}", def.s.id()))?;
         let v = |n: &str| v_at(point, aliases, n);
         for (i, (a, k)) in lin.cap_nodes.iter().enumerate() {
-            blk.h[i] = r.gcap[i] * (v(a)? - v(k)?);
+            let vc = v(a)? - v(k)?;
+            blk.rest_v[i] = vc;
+            blk.h[i] = r.gcap[i] * vc;
         }
         blk.h_prev = blk.h;
         let mut p = [0.0; P];
         for (i, (a, k)) in lin.port_nodes.iter().enumerate() {
             p[i] = v(a)? - v(k)?;
         }
+        blk.rest_p = p;
         blk.p1 = p;
         blk.p2 = p;
         d.rest(&p);
@@ -3551,6 +3571,25 @@ impl Rev2 {
     /// The circuit modelled.
     pub fn calibration(&self) -> Calibration {
         self.cal
+    }
+
+    /// Resets filter and VCA circuit states back to their rest operating point (zero allocations).
+    pub fn reset_to_rest(&mut self) {
+        self.hp.blk.reset_to_rest();
+        self.hp.d.rest(&self.hp.blk.p1);
+        match &mut self.lp {
+            Lp::Klm307(s) => {
+                s.blk.reset_to_rest();
+                <Joint<2> as Devs<7, 9>>::rest(&mut s.d, &s.blk.p1);
+            }
+            Lp::Early(s) => {
+                s.blk.reset_to_rest();
+                <Joint<1> as Devs<5, 7>>::rest(&mut s.d, &s.blk.p1);
+            }
+        }
+        self.hp_lu = Rev2HpLu::empty();
+        self.lp_schur = Rev2SchurLu::empty();
+        let _ = self.set_controls(Controls::default());
     }
 
     pub fn rate(&self) -> f64 {
@@ -3970,6 +4009,7 @@ pub struct Path {
     factor: usize,
     buf: [f64; MAX_HI_FACTOR],
     read: usize,
+    rest_out: f64,
 }
 
 impl Path {
@@ -4021,7 +4061,20 @@ impl Path {
             factor,
             buf: [0.0; MAX_HI_FACTOR],
             read,
+            rest_out: rest,
         })
+    }
+
+    /// Resets the filter + VCA model and oversampling delay lines to rest (zero allocations).
+    pub fn reset_to_rest(&mut self) {
+        self.model.reset_to_rest();
+        for u in &mut self.up {
+            u.fill(0.0);
+        }
+        for d in &mut self.down {
+            d.fill(self.rest_out);
+        }
+        self.buf.fill(0.0);
     }
 
     /// The output the path reads.

@@ -87,6 +87,17 @@ pub struct SharedUiState {
     pub ui_bend: BendSlot,
     /// The editor's MOD wheel, 0..1 (f32 bits), taken as CC 1 whenever it moves.
     pub ui_mod: AtomicU32,
+    /// Generation bumped by the editor whenever a factory/user/pasted preset is applied so the
+    /// audio thread cleanly silences and resets voices, envelopes, and filter states.
+    pub preset_reset_gen: AtomicU64,
+}
+
+impl SharedUiState {
+    /// Signals the audio thread to silence and reset all voices, envelopes, and filters on the
+    /// next audio block (lock-free, zero allocations).
+    pub fn request_preset_reset(&self) {
+        self.preset_reset_gen.fetch_add(1, Ordering::Release);
+    }
 }
 
 impl Default for SharedUiState {
@@ -106,6 +117,7 @@ impl Default for SharedUiState {
             arp_watch: Arc::new(ArpWatch::default()),
             ui_bend: BendSlot::default(),
             ui_mod: AtomicU32::new(0.0f32.to_bits()),
+            preset_reset_gen: AtomicU64::new(0),
         }
     }
 }
@@ -246,6 +258,15 @@ pub struct If20 {
     bypass_gain: f32,
     /// Whether the last block was rendered offline (ULTRA forced).
     offline: bool,
+    /// Last seen [`SharedUiState::preset_reset_gen`] generation.
+    preset_reset_gen: u64,
+    /// Last output stereo sample, used for a short click-free fade-out on preset switches.
+    last_out_l: f32,
+    last_out_r: f32,
+    declick_l: f32,
+    declick_r: f32,
+    declick_rem: usize,
+    declick_len: usize,
 }
 
 impl Default for If20 {
@@ -276,6 +297,13 @@ impl Default for If20 {
             out_r: vec![0.0; SCRATCH_CAP],
             bypass_gain: 1.0,
             offline: false,
+            preset_reset_gen: 0,
+            last_out_l: 0.0,
+            last_out_r: 0.0,
+            declick_l: 0.0,
+            declick_r: 0.0,
+            declick_rem: 0,
+            declick_len: 72,
         }
     }
 }
@@ -324,6 +352,12 @@ impl If20 {
         self.engine.as_ref().map_or(0, |e| {
             (0..MAX_TOTAL_VOICES).filter(|&i| e.key_held(i)).count()
         })
+    }
+
+    /// Number of currently active voices (`active == true`, waits for each pair: for tests, not
+    /// the audio thread).
+    pub fn active_voices(&self) -> usize {
+        self.engine.as_deref().map_or(0, PolyEngine::active_voices)
     }
 
     /// Each note's own MIDI expression, as received.
@@ -760,6 +794,11 @@ impl Plugin for If20 {
                 self.cables_gen = 0;
                 self.sync_cables();
                 self.sync_bypass();
+                self.preset_reset_gen = self.ui.preset_reset_gen.load(Ordering::Acquire);
+                self.declick_len = ((0.0015 * sample_rate).round() as usize).clamp(32, 128);
+                self.declick_rem = 0;
+                self.last_out_l = 0.0;
+                self.last_out_r = 0.0;
                 true
             }
             Err(error) => {
@@ -781,10 +820,13 @@ impl Plugin for If20 {
         // The latest writer now, as CC 121 is: a released wheel's stale spring cannot undo it.
         self.ui_bend_seen = self.ui.ui_bend.midi(0.0);
         if let Some(eng) = self.engine.as_mut() {
-            eng.all_notes_off();
-            eng.arp.reset();
+            eng.silence_and_reset();
         }
         self.trig_was_down = false;
+        self.preset_reset_gen = self.ui.preset_reset_gen.load(Ordering::Acquire);
+        self.declick_rem = 0;
+        self.last_out_l = 0.0;
+        self.last_out_r = 0.0;
         self.sync_bypass();
     }
 
@@ -847,6 +889,19 @@ impl Plugin for If20 {
             }
             return ProcessStatus::KeepAlive;
         };
+        let reset_gen = self.ui.preset_reset_gen.load(Ordering::Acquire);
+        if reset_gen != self.preset_reset_gen {
+            self.preset_reset_gen = reset_gen;
+            self.notes.release();
+            eng.silence_and_reset();
+            if self.last_out_l.abs().max(self.last_out_r.abs()) > 1e-6 {
+                self.declick_l = self.last_out_l;
+                self.declick_r = self.last_out_r;
+                self.declick_rem = self.declick_len;
+            } else {
+                self.declick_rem = 0;
+            }
+        }
         eng.arp.sync_records(&self.params.arp_records);
         let p = &self.params;
         // The voices' deadline: a share of the block's period from now (the CA-72's, decisions.md
@@ -954,6 +1009,18 @@ impl Plugin for If20 {
         self.ui.arp_watch.publish(&eng.arp.sequence());
         self.engine = Some(eng);
 
+        // Click-free short linear fade-out of the previous output sample on preset switch.
+        if self.declick_rem > 0 {
+            let inv = 1.0 / self.declick_len.max(1) as f32;
+            let take = self.declick_rem.min(n);
+            for i in 0..take {
+                self.declick_rem -= 1;
+                let fade = self.declick_rem as f32 * inv;
+                self.out_l[i] += self.declick_l * fade;
+                self.out_r[i] += self.declick_r * fade;
+            }
+        }
+
         // The host's BYPASS: the output faded out (and back in) along a straight line.
         let bypass_to = if self.params.bypass.value() { 0.0 } else { 1.0 };
         let bypass_step = (1.0 / (BYPASS_FADE * self.sample_rate.max(1.0))) as f32;
@@ -970,6 +1037,8 @@ impl Plugin for If20 {
             }
         }
         self.bypass_gain = gain;
+        self.last_out_l = safe_sample(self.out_l[n - 1]);
+        self.last_out_r = safe_sample(self.out_r[n - 1]);
 
         // Write the stereo output: as rendered, only non-finite samples and runaways held.
         let mut block_peak = 0.0_f32;

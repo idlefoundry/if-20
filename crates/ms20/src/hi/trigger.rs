@@ -208,6 +208,15 @@ impl Trigger {
         self.vc
     }
 
+    /// Resets the trigger immediately to its settled no-key rest state (zero allocations).
+    pub fn reset(&mut self) {
+        self.det = self.det_up;
+        self.det_to = self.det_up;
+        self.drive = self.drive_up;
+        self.drive_to = self.drive_up;
+        self.vc = self.steady();
+    }
+
     /// One sample with a key held or not; returns the trigger output at its end.
     #[inline]
     pub fn tick(&mut self, held: bool) -> f64 {

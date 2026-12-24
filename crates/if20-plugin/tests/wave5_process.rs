@@ -327,8 +327,9 @@ fn a_macro_still_moves_its_knob_when_an_lfo_is_assigned_elsewhere_or_to_the_same
 fn every_knob_a_macro_may_move_is_heard_moving_and_eg2_hold_is_not_offered() {
     use if20_plugin::macros::assignable;
     // A patch in which every knob is in the sound: both VCOs (a pulse), every modulation depth
-    // open, both filters resonant, EG2's sustain below its peak, DOUBLED, POLY with two notes
-    // let go halfway (so the releases are heard).
+    // open, both filters resonant, EG2's sustain below its peak, DOUBLED, POLY with three notes
+    // (reaching inner stereo voices as well as the outer pair) let go halfway (so the releases
+    // are heard).
     let busy: &[(&str, f32)] = &[
         ("poly", 1.0),
         ("wave1", 2.0 / 3.0),
@@ -362,9 +363,11 @@ fn every_knob_a_macro_may_move_is_heard_moving_and_eg2_hold_is_not_offered() {
         }
         rig.note_on(52);
         rig.note_on(59);
+        rig.note_on(64);
         let mut y = rig.render(12);
         rig.note_off(52);
         rig.note_off(59);
+        rig.note_off(64);
         y.extend(rig.render(12));
         y
     };

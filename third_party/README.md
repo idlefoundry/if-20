@@ -6,7 +6,7 @@ the plugin-kit revision or any patch. The first run needs network access for any
 Cargo has yet to download. After that, `CARGO_NET_OFFLINE=true` works with a populated cache.
 
 The script reads the locked Cargo graph, including the desktop application, and stages files
-from [plugin-kit at 13fb63f9](https://github.com/idlefoundry/plugin-kit/tree/13fb63f9cd436faa97669590696412b6826f289c/third_party)
+from [plugin-kit at c2ee0c57](https://github.com/idlefoundry/plugin-kit/tree/c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a/third_party)
 in the ignored `third_party/kit/` directory. It applies patches to a temporary copy before
 replacing the staged tree. Cargo's checkout stays untouched.
 

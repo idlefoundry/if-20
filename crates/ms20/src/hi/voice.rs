@@ -1238,6 +1238,43 @@ impl Voice {
         self.regate_pending = false;
     }
 
+    /// Immediately silences the voice and resets its trigger, envelopes, and LO/HI filter states
+    /// back to rest (zero allocations, real-time safe). Used on preset switches and host resets
+    /// so long-release tails and self-oscillating filters do not hang into the next patch.
+    pub fn silence_and_reset(&mut self) {
+        self.pitch.release();
+        self.key_held = false;
+        self.trig_sw_held = false;
+        self.regate_rem = 0;
+        self.regate_pending = false;
+        self.trigger.reset();
+        let rest_trig = self.trigger.output();
+        self.last_trigger = rest_trig;
+        self.last_eg1_trigger = rest_trig;
+        self.eg1.reset_to_rest();
+        self.eg2.reset_to_rest();
+        self.lo.rev1.clear();
+        self.lo.rev2.clear();
+        self.filters.reset_to_rest();
+        if let Some(f2) = self.filters_rev2.as_mut() {
+            f2.reset_to_rest();
+        }
+        let eg2_out = self.eg2.present();
+        self.last_hp_cv = -eg2_out.reverse;
+        self.last_controls = rev1::Controls {
+            eg2_vcf: -eg2_out.reverse,
+            to_vcf: 0.0,
+            eg2_vca: eg2_out.vca,
+        };
+        self.last_out = 0.0;
+        self.xfade_from = 0.0;
+        self.xfade_rem = 0;
+        self.xq_rem = 0;
+        self.jacks = JackBus::default();
+        self.esp_awake = false;
+        self.last_esp = EspOutput::default();
+    }
+
     /// Immediately sets keyboard CV (C6) to `key` (`0..=36`) without portamento glide or gate
     /// change (useful for settled test startup).
     pub fn hold_key_at(&mut self, key: usize) {
@@ -3058,6 +3095,93 @@ mod tests {
                 );
             }
             assert_eq!(v_blk.counters().total_caps(), 0);
+        }
+    }
+
+    #[test]
+    fn lo_voice_deactivates_and_silences_after_release() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut panel = saw_panel(0.75, 0.5);
+        panel.eg2.release = 0.02;
+        for use_rev2 in [false, true] {
+            let mut v = Voice::new_poly(&panel, &cal, RATE).unwrap();
+            v.set_quality(VoiceQuality::Lo);
+            v.set_filter_type(use_rev2);
+            let mut settle = [0.0; 512];
+            v.process_block(&mut settle).unwrap();
+
+            v.note_on(60);
+            let mut played = vec![0.0; 4_800];
+            v.process_block(&mut played).unwrap();
+            let play_rms = (played[2_400..].iter().map(|x| x * x).sum::<f64>() / 2_400.0).sqrt();
+            assert!(
+                play_rms > 0.05 && v.is_audible(),
+                "LO rev2={use_rev2} note did not sound: rms={play_rms}"
+            );
+
+            v.note_off();
+            let mut tail = vec![0.0; (3.0 * RATE) as usize];
+            v.process_block(&mut tail).unwrap();
+            assert!(
+                !v.is_audible(),
+                "LO rev2={use_rev2} voice stayed audible after release: eg2={} out={}",
+                v.eg2_vca_now(),
+                v.last_out
+            );
+            let idle_rms = (tail[tail.len() - 4_800..]
+                .iter()
+                .map(|x| x * x)
+                .sum::<f64>()
+                / 4_800.0)
+                .sqrt();
+            assert!(
+                idle_rms < 1e-5,
+                "LO rev2={use_rev2} idle RMS after release was {idle_rms}"
+            );
+        }
+    }
+
+    #[test]
+    fn silence_and_reset_clears_long_release_and_self_oscillation_zero_alloc() {
+        let cal = Calibration::REFERENCE_2026_11_23;
+        let mut panel = saw_panel(0.5, 1.0);
+        panel.eg2.release = 0.9;
+        panel.eg2.sustain = 1.0;
+
+        for quality in [VoiceQuality::Lo, VoiceQuality::Hi] {
+            for use_rev2 in [false, true] {
+                let mut v = Voice::new_poly(&panel, &cal, RATE).unwrap();
+                v.set_quality(quality);
+                v.set_filter_type(use_rev2);
+                let mut settle = [0.0; 512];
+                v.process_block(&mut settle).unwrap();
+
+                v.note_on(60);
+                let mut played = vec![0.0; 4_800];
+                v.process_block(&mut played).unwrap();
+                assert!(v.is_audible());
+
+                let mut after = vec![0.0; 2_048];
+                let alloc_before = audit::count();
+                v.silence_and_reset();
+                v.process_block(&mut after).unwrap();
+                let alloc_after = audit::count();
+
+                assert_eq!(
+                    alloc_after - alloc_before,
+                    0,
+                    "silence_and_reset allocated in ({quality:?}, rev2={use_rev2})"
+                );
+                assert!(
+                    !v.is_audible(),
+                    "voice still audible after silence_and_reset ({quality:?}, rev2={use_rev2})"
+                );
+                let rms = (after.iter().map(|x| x * x).sum::<f64>() / after.len() as f64).sqrt();
+                assert!(
+                    rms < 1e-5,
+                    "residual RMS after silence_and_reset ({quality:?}, rev2={use_rev2}) was {rms}"
+                );
+            }
         }
     }
 }

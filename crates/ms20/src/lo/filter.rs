@@ -533,7 +533,11 @@ impl LoFilter {
         let h1 = self.k35.0.tick(xi1, &self.coef[0], &self.sat[0]);
         let y1 = self.k35.1.tick(h1, &self.coef[1], &self.sat[1]);
         let lp = self.down.tick([y0, y1]);
-        let vca = cal::VCA.at(eg2_vca);
+        let vca = if eg2_vca > 1e-4 {
+            cal::VCA.at(eg2_vca)
+        } else {
+            0.0
+        };
         self.tone.tick(lp * vca * self.vol * self.p.out_gain)
     }
 
@@ -556,7 +560,11 @@ impl LoFilter {
         let (h1, _) = self.svf.0.tick(x[1], &self.coef[0], &self.sat[0]);
         let (_, y1) = self.svf.1.tick(h1, &self.coef[1], &self.sat[1]);
         let lp = self.down.tick([y0, y1]);
-        let vca = cal::VCA.at(eg2_vca);
+        let vca = if eg2_vca > 1e-4 {
+            cal::VCA.at(eg2_vca)
+        } else {
+            0.0
+        };
         self.tone.tick(lp * vca * self.vol * self.p.out_gain)
     }
 
@@ -668,6 +676,63 @@ mod tests {
                 g < 2e-3,
                 "{hz} Hz at the high rate leaks {g} into the host band"
             );
+        }
+    }
+
+    #[test]
+    fn vca_table_is_monotonic_and_zero_at_closed_gate() {
+        assert_eq!(cal::VCA.x[0], 0.0);
+        assert_eq!(cal::VCA.y[0], 0.0);
+        assert_eq!(cal::VCA.at(0.0), 0.0);
+        assert_eq!(cal::VCA.at(-1.0), 0.0);
+        assert_eq!(cal::VCA.at(f64::NAN), 0.0);
+        assert!((cal::VCA.at(5.07) - 1.0).abs() < 1e-12);
+        for w in cal::VCA.y.windows(2) {
+            assert!(
+                w[1] > w[0],
+                "VCA table must be strictly monotonic: {} -> {}",
+                w[0],
+                w[1]
+            );
+        }
+    }
+
+    #[test]
+    fn lo_filter_mutes_cleanly_at_closed_gate_while_preserving_active_gain() {
+        let rate = 48_000.0;
+        let law = [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0]];
+        for rev in [Revision::Korg35, Revision::Klm307] {
+            let mut f = LoFilter::new(rev, rate);
+            f.set_pots(0.0, 1.0, 1.0, law);
+            // Drive with full-scale audio and open VCA first.
+            let mut active_sq = 0.0;
+            for k in 0..4_800 {
+                let x = 2.0 * (std::f64::consts::TAU * 220.0 * k as f64 / rate).sin();
+                let y = f.process(x, 0.0, 0.0, 0.0, 5.07);
+                if k >= 2_400 {
+                    active_sq += y * y;
+                }
+            }
+            let active_rms = (active_sq / 2_400.0).sqrt();
+            assert!(
+                active_rms > 0.1,
+                "{rev:?} active note attenuated: {active_rms}"
+            );
+            // Close gate (<= 1e-4 V, including NaN): tone tail settles well below -100 dBFS.
+            for gate in [0.0, 5e-5, 1e-4, f64::NAN] {
+                let mut peak = 0.0f64;
+                for k in 0..9_600 {
+                    let x = 2.0 * (std::f64::consts::TAU * 220.0 * k as f64 / rate).sin();
+                    let y = f.process(x, 0.0, 0.0, 0.0, gate);
+                    if k >= 4_800 {
+                        peak = peak.max(y.abs());
+                    }
+                }
+                assert!(
+                    peak < 1e-6,
+                    "{rev:?} closed-gate ({gate}) bleed peak was {peak}"
+                );
+            }
         }
     }
 }
