@@ -1867,6 +1867,7 @@ pub struct Envelope {
     transition: Option<Transition>,
     transition_from: Option<f64>,
     comp: Comparator,
+    rest_comp: Comparator,
     dg: f64,
     pub counters: Counters,
     pub gate_events: Option<Vec<(f64, Event)>>,
@@ -1930,6 +1931,7 @@ impl Envelope {
             edge_plan: None,
             transition: None,
             transition_from: None,
+            rest_comp: comp.clone(),
             comp,
             dg: 0.0,
             counters: Counters::default(),
@@ -1939,6 +1941,7 @@ impl Envelope {
             last_hold: panel.eg2.hold,
         };
         m.settle_comparator()?;
+        m.rest_comp = m.comp.clone();
         m.plan_latch()?;
         Ok(m)
     }
@@ -1965,6 +1968,34 @@ impl Envelope {
     /// Current buffered EG2 outputs (`vca`, `reverse`).
     pub fn present(&self) -> Output {
         self.contour.present()
+    }
+
+    /// Resets EG2 immediately to its settled no-key rest state (zero allocations).
+    pub fn reset_to_rest(&mut self) {
+        self.contour.reset_to_rest();
+        self.gates = Gates {
+            attack: self.rest_comp.ag,
+            decay: 0.0,
+            hold: self.d.p.vp,
+        };
+        self.gates_dirty = true;
+        self.q22_on = true;
+        self.latch = true;
+        self.ac = 0.0;
+        self.ac_t = self.time;
+        self.hold = self.d.hold_up[1].eq;
+        self.hold_t = self.time;
+        self.pending = None;
+        self.pending_rate = None;
+        self.tail = None;
+        self.edge = None;
+        self.edge_plan = None;
+        self.transition = None;
+        self.transition_from = None;
+        self.comp = self.rest_comp.clone();
+        self.comp.t = self.time;
+        self.dg = 0.0;
+        let _ = self.plan_latch();
     }
 
     /// Applies EG2 ADSR controls without allocating (leaves HOLD untouched).

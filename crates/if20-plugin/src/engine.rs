@@ -674,6 +674,7 @@ enum VoiceOp {
         from_legato: bool,
     },
     Release,
+    Reset,
 }
 
 /// Note events one voice may have waiting; a longer run keeps only its newest.
@@ -703,6 +704,13 @@ impl VoiceOp {
             VoiceOp::Release => {
                 v.held = false;
                 v.voice.note_off();
+            }
+            VoiceOp::Reset => {
+                v.held = false;
+                v.active = false;
+                v.env_bright = 0.0;
+                v.buf.fill(0.0);
+                v.voice.silence_and_reset();
             }
         }
     }
@@ -969,6 +977,33 @@ impl PolyEngine {
             self.meta[idx].held = false;
             self.voice_op(idx, VoiceOp::Release);
         }
+    }
+
+    /// Immediately silences and resets all voices, envelopes, filter states, and arpeggiator
+    /// state (real-time safe, zero allocations). Used on preset switches and host resets.
+    pub fn silence_and_reset(&mut self) {
+        self.held_len = 0;
+        self.current_mono_note = None;
+        self.arp.reset();
+        for idx in 0..MAX_TOTAL_VOICES {
+            self.meta[idx].held = false;
+            self.ops[idx] = [None; VOICE_OPS];
+            self.ops_len[idx] = 0;
+            self.voice_op(idx, VoiceOp::Reset);
+        }
+    }
+
+    /// Whether voice `idx` is currently active (waits for its pair: for tests, not the audio
+    /// thread).
+    pub fn voice_active(&self, idx: usize) -> bool {
+        self.with_voice(idx, |v| v.active)
+    }
+
+    /// Number of voices currently active (`active == true`), for tests.
+    pub fn active_voices(&self) -> usize {
+        (0..MAX_TOTAL_VOICES)
+            .filter(|&i| self.voice_active(i))
+            .count()
     }
 
     /// Whether voice `idx` holds its key (its circuit's gate), for tests and the editor.
@@ -2419,13 +2454,13 @@ mod poly_engine_tests {
         let mut engine = engine(&cf);
 
         let stereo = render::<513>(&mut engine, &cf, &[]);
-        // The calibrated LO VCA has nonzero closed-gate feedthrough.
+        // Closed-gate LO VCA must stay below -100 dBFS (peak < 1e-5) with no notes held.
         for channel in stereo {
             let peak = channel
                 .iter()
                 .map(|sample| sample.abs())
                 .fold(0.0, f32::max);
-            assert!(peak < 0.002, "idle peak amplitude was {peak}");
+            assert!(peak < 1e-5, "idle peak amplitude was {peak}");
         }
     }
 

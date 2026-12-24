@@ -427,6 +427,7 @@ impl Ms20Window {
             Ok(preset) => {
                 let setter = ParamSetter::new(self.context.as_ref());
                 crate::user_presets::apply_user_preset(&preset, &self.params, &setter);
+                self.ui.request_preset_reset();
                 Self::load_cables_into_panel(&self.params, &mut self.panel);
                 self.cables_gen = self.params.cables.generation();
                 self.panel.active_user = None;

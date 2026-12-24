@@ -1872,6 +1872,9 @@ pub struct Block<const S: usize, const P: usize, const U: usize, const O: usize>
     pub tol: f64,
     /// Each capacitor's companion conductance.
     gcap: [f64; S],
+    /// Rest capacitor voltages and port voltages for zero-allocation real-time resets.
+    rest_v: [f64; S],
+    rest_p: [f64; P],
     /// The next step's first guess: 0 the last solution, 1 the line through the last two, 2
     /// the parabola through the last three (whichever guessed best at this step).
     guess: u8,
@@ -1929,6 +1932,8 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
             y: [0.0; P],
             tol: TOL,
             gcap: std::array::from_fn(|i| r.gcap[i]),
+            rest_v: [0.0; S],
+            rest_p: [0.0; P],
             guess: 1,
             p3: [0.0; P],
             periodic: false,
@@ -1973,11 +1978,36 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
     /// Initialise a newly prepared block at rest, without extrapolating its first guess
     /// from zero. Device charge histories must be initialised by the caller as well.
     pub fn initialise_at_rest(&mut self, history: [f64; S], controls: [f64; P]) {
+        for i in 0..S {
+            self.rest_v[i] = if self.gcap[i] != 0.0 {
+                history[i] / self.gcap[i]
+            } else {
+                0.0
+            };
+        }
+        self.rest_p = controls;
         self.h = history;
         self.h_prev = history;
         self.p1 = controls;
         self.p2 = controls;
         self.p3 = controls;
+        self.guess = 0;
+        self.have_lu = false;
+        self.count = 0;
+        self.crossings = [f64::NAN; 2];
+    }
+
+    /// Resets capacitor and control histories back to the cached rest operating point
+    /// (zero allocations). Device charge histories must be reset by the caller as well.
+    pub fn reset_to_rest(&mut self) {
+        for i in 0..S {
+            self.h[i] = self.gcap[i] * self.rest_v[i];
+        }
+        self.h_prev = self.h;
+        self.p1 = self.rest_p;
+        self.p2 = self.rest_p;
+        self.p3 = self.rest_p;
+        self.y = [0.0; P];
         self.guess = 0;
         self.have_lu = false;
         self.count = 0;
@@ -2091,6 +2121,8 @@ impl<const S: usize, const P: usize, const U: usize, const O: usize> Block<S, P,
         b.p2 = self.p2;
         b.y = self.y;
         b.tol = self.tol;
+        b.rest_v = self.rest_v;
+        b.rest_p = self.rest_p;
         b.p3 = self.p3;
         b.limit = self.limit;
         b.order = self.order;
@@ -4064,6 +4096,7 @@ pub struct Rev1 {
     /// The shared rail (C25's negative terminal): its voltage, the factor it keeps a step,
     /// and R110 with the rail it hangs from.
     pub fneg: f64,
+    rest_fneg: f64,
     keep: f64,
     r110: f64,
     vn: f64,
@@ -4643,6 +4676,7 @@ impl Rev1 {
             }
             None => None,
         };
+        let rest_fneg = point.v("filter_negative")?;
         let mut f = Rev1 {
             exp: b.exp,
             hp: b.hp,
@@ -4656,7 +4690,8 @@ impl Rev1 {
             fc_lp: fc(&parts, Section::LowPass, &LP_CONTROL)?,
             controls,
             fc: [0.0; 2],
-            fneg: point.v("filter_negative")?,
+            fneg: rest_fneg,
+            rest_fneg,
             keep: libm::exp(-1.0 / (rate * r110 * c25)),
             r110,
             vn: point.v("vn")?,
@@ -4689,6 +4724,27 @@ impl Rev1 {
     /// The circuit modelled.
     pub fn calibration(&self) -> Calibration {
         self.cal
+    }
+
+    /// Resets filter and VCA circuit states back to their rest operating point (zero allocations).
+    pub fn reset_to_rest(&mut self) {
+        self.hp.reset_to_rest();
+        self.hpd.rest(&self.hp.p1);
+        self.lp.reset_to_rest();
+        self.lpd.rest(&self.lp.p1);
+        if let Some(v) = &mut self.vca {
+            v.block.reset_to_rest();
+            v.d.rest(&v.block.p1);
+        }
+        if let Some(k) = &mut self.klm307 {
+            k.block.reset_to_rest();
+            k.d.rest(&k.block.p1);
+            k.have_schur_lu = false;
+            k.u = [0.0; 5];
+        }
+        self.fneg = self.rest_fneg;
+        self.inputs = ([0.0; 4], [0.0; 4], [0.0; 3]);
+        let _ = self.set_controls(Controls::default());
     }
 
     /// A 4x high-pass oscillation at or above the host's Nyquist frequency has at most
@@ -5955,6 +6011,8 @@ pub struct Path {
     switch: Option<Box<Switch>>,
     /// The model's output read ([`Read::index`]).
     read: usize,
+    /// Rest output value for zero-allocation resets.
+    rest_out: f64,
 }
 
 /// The output a [`Path`] reads.
@@ -6134,6 +6192,7 @@ impl Path {
                 read,
             })),
             read,
+            rest_out: rest,
         };
         p.decide();
         Ok(p)
@@ -6293,7 +6352,29 @@ impl Path {
             buf: [0.0; MAX_HI_FACTOR],
             switch: None,
             read,
+            rest_out: rest,
         })
+    }
+
+    /// Resets the filter + VCA model and oversampling delay lines to rest (zero allocations).
+    pub fn reset_to_rest(&mut self) {
+        self.model.reset_to_rest();
+        for u in &mut self.up {
+            u.fill(0.0);
+        }
+        for d in &mut self.down {
+            d.fill(self.rest_out);
+        }
+        self.buf.fill(0.0);
+        if let Some(s) = &mut self.switch {
+            s.up.fill(0.0);
+            s.down.fill(self.rest_out);
+            s.xin.fill(0.0);
+            s.yout.fill(self.rest_out);
+            s.pending = self.rest_out;
+            s.handoff = 0;
+        }
+        self.decide();
     }
 
     /// The delay at the host's rate, samples (up and down).
@@ -6390,13 +6471,16 @@ fn start<const S: usize, const P: usize, const U: usize, const O: usize, D: Devi
     point: &Point,
 ) -> Result<(), String> {
     for (i, (a, k)) in l.cap_nodes.iter().enumerate() {
-        b.h[i] = r.gcap[i] * (point.v(a)? - point.v(k)?);
+        let vc = point.v(a)? - point.v(k)?;
+        b.rest_v[i] = vc;
+        b.h[i] = r.gcap[i] * vc;
     }
     b.h_prev = b.h;
     let mut p = [0.0; P];
     for (i, (a, k)) in l.port_nodes.iter().enumerate() {
         p[i] = point.v(a)? - point.v(k)?;
     }
+    b.rest_p = p;
     b.p1 = p;
     b.p2 = p;
     d.rest(&p);

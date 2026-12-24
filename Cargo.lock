@@ -154,7 +154,7 @@ checksum = "2af50177e190e07a26ab74f8b1efbfe2ef87da2116221318cb1c2e82baf7de06"
 [[package]]
 name = "baseview"
 version = "0.1.0"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "cocoa",
  "core-foundation",
@@ -430,7 +430,7 @@ dependencies = [
 [[package]]
 name = "cpal"
 version = "0.15.3"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "alsa 0.9.1",
  "core-foundation-sys",
@@ -1285,7 +1285,7 @@ dependencies = [
 [[package]]
 name = "nih_plug_derive"
 version = "0.1.0"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1557,7 +1557,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 [[package]]
 name = "plugin-kit-agent"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "cocoa",
  "objc",
@@ -1569,7 +1569,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-analysis"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "libm",
  "png",
@@ -1579,7 +1579,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-circuit"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "libm",
  "serde",
@@ -1588,7 +1588,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-learn"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "nih_plug",
  "serde",
@@ -1598,7 +1598,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-pixels"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "resvg",
 ]
@@ -1606,7 +1606,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-pool"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "libc",
  "plugin-kit-rt",
@@ -1616,12 +1616,12 @@ dependencies = [
 [[package]]
 name = "plugin-kit-queue"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 
 [[package]]
 name = "plugin-kit-rt"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
@@ -1630,7 +1630,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-settings"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -1640,7 +1640,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-skin-pack"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "ed25519-dalek",
  "png",
@@ -1657,12 +1657,12 @@ dependencies = [
 [[package]]
 name = "plugin-kit-spice"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 
 [[package]]
 name = "plugin-kit-standalone"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "cpal",
  "crossbeam-channel",
@@ -1676,7 +1676,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-stereo"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "libm",
  "serde",
@@ -1685,7 +1685,7 @@ dependencies = [
 [[package]]
 name = "plugin-kit-update"
 version = "0.3.1"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "serde_json",
  "windows-sys 0.61.2",
@@ -2033,7 +2033,7 @@ checksum = "3244542535d5de959d90ec55d1b5ff0fd2bb7b1310223907d5f11932847f7b59"
 [[package]]
 name = "softbuffer"
 version = "0.4.8"
-source = "git+https://github.com/idlefoundry/plugin-kit?rev=13fb63f9cd436faa97669590696412b6826f289c#13fb63f9cd436faa97669590696412b6826f289c"
+source = "git+https://github.com/idlefoundry/plugin-kit?rev=c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a#c2ee0c57d9d1bdb89c84aea8d5c52ee163fbe78a"
 dependencies = [
  "as-raw-xcb-connection",
  "bytemuck",

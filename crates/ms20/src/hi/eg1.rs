@@ -672,6 +672,11 @@ pub struct Eg1 {
     q20_s: [f64; 4],
     q20_s_prev: [f64; 4],
     q20_q_prev: Option<([f64; 4], f64)>,
+    // Cached no-key rest state for zero-allocation real-time resets.
+    rest_y: f64,
+    rest_g: f64,
+    rest_t: f64,
+    rest_env: f64,
     pub counters: Counters,
     pub events: Option<Vec<(f64, Event)>>,
 }
@@ -792,11 +797,19 @@ impl Eg1 {
             q20_s: [0.0; 4],
             q20_s_prev: [0.0; 4],
             q20_q_prev: None,
+            rest_y: 0.0,
+            rest_g: 0.0,
+            rest_t: 0.0,
+            rest_env: 0.0,
             counters: Counters::default(),
             events: None,
         };
         s.set_panel(panel)?;
         s.rest()?;
+        s.rest_y = s.y;
+        s.rest_g = s.g;
+        s.rest_t = s.t;
+        s.rest_env = s.env;
         Ok(s)
     }
 
@@ -1922,6 +1935,23 @@ impl Eg1 {
     /// C39's voltage and the gate's (diagnostic).
     pub fn delay_state(&self) -> (f64, f64) {
         (self.y, self.g)
+    }
+
+    /// Resets EG1 immediately to its settled no-key rest state (zero allocations).
+    pub fn reset_to_rest(&mut self) {
+        self.key = false;
+        self.y = self.rest_y;
+        self.g = self.rest_g;
+        self.t = self.rest_t;
+        self.env = self.rest_env;
+        self.slope = 0.0;
+        self.settled_at = f64::NAN;
+        self.still = false;
+        self.trigger = self.q20.levels.up;
+        self.drive_valid = false;
+        self.edge_active = false;
+        self.edge_time = 0.0;
+        self.q20_q_prev = None;
     }
 
     /// Settles every state with no key (the trigger at its no-key level).
